@@ -1,10 +1,13 @@
 # GeeAwsInfrastructureCDK
 
+**Local verification** · GitHub Actions is disabled across all 12 Project Gee repositories.
+Run `npm test` and `bash scripts/test-dev.sh` after installing dependencies.
+Include your revision, commands and results in the review. Keep Actions disabled until the owner explicitly resumes it.
+
 Build the private **GeeAgentPipelineDev** stack in Canada Central from a tested Java archive.
 It serves fictional library scenarios through authenticated Lambda invocation. There is no website endpoint,
 live model call or patient data store.
 
-**Deployment status** — GitHub Actions is paused. No AWS deployment or live smoke test was performed for this change.
 The [verification workflow](.github/workflows/cdk.yml) checks a synthetic build when Actions runs.
 It has no deployment step.
 
