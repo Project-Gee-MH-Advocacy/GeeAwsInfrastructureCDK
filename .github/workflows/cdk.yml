@@ -14,9 +14,7 @@ jobs:
         with:
           node-version: '24'
           package-manager-cache: false
-      - name: Resolve exact versions for the initial dependency lock
+      - name: Synthesize and check the DEV template offline
         run: |
-          npm install --package-lock-only --ignore-scripts --no-audit --no-fund
-          cat package-lock.json
           npm ci --ignore-scripts --no-audit --no-fund
-          npm ls --depth=0
+          npm test
