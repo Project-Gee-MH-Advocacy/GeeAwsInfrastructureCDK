@@ -1,0 +1,9 @@
+node_modules/
+cdk.out/
+dist/
+cdk.context.json
+.env
+.aws/
+*.zip
+*.jar
+.DS_Store
