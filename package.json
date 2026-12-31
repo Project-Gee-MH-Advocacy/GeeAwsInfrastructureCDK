@@ -1,0 +1,19 @@
+{
+  "name": "gee-aws-infrastructure-cdk",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "build": "tsc --project tsconfig.json",
+    "test": "npm run build && node --test dist/test/*.test.js",
+    "synth": "npm run build && node dist/bin/dev.js"
+  },
+  "dependencies": {
+    "aws-cdk-lib": "2.245.0",
+    "constructs": "10.5.0"
+  },
+  "devDependencies": {
+    "@types/node": "24.10.1",
+    "typescript": "5.9.3",
+    "aws-cdk": "2.1114.0"
+  }
+}
