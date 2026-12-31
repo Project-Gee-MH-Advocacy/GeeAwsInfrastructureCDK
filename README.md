@@ -1,19 +1,24 @@
 # GeeAwsInfrastructureCDK
 
-**Local verification** · GitHub Actions is disabled across all 12 Project Gee repositories.
-Run `npm test` and `bash scripts/test-dev.sh` after installing dependencies.
-Include your revision, commands and results in the review. Keep Actions disabled until the owner explicitly resumes it.
+[ProjectGee.com](https://projectgee.com/) · [How Gee works](https://projectgee.com/rights/how-it-works) · [Technical documentation](https://github.com/Project-Gee-MH-Advocacy/GeeTechnicalDocumentation#readme) · [DEV architecture](https://github.com/Project-Gee-MH-Advocacy/GeeTechnicalDocumentation/blob/main/examples/GeeAwsInfrastructureCDK.md)
 
-Build the private **GeeAgentPipelineDev** stack in Canada Central from a tested Java archive.
-It serves fictional library scenarios through authenticated Lambda invocation. There is no website endpoint,
-live model call or patient data store.
-
-The [verification workflow](.github/workflows/cdk.yml) checks a synthetic build when Actions runs.
-It has no deployment step.
+Build **GeeAgentPipelineDev** from a tested Java 21 archive using AWS CDK and TypeScript.
+This private Lambda in Canada Central runs fictional scenarios through authenticated invocations.
+It has no website endpoint, live model call or patient data store.
 
 [Verify locally](#2-verify-locally) · [Deploy to DEV](#3-deploy-to-dev) · [Recover](#4-recover-a-failed-change)
 
+> **Local verification** · After [installing dependencies](#2-verify-locally), run `npm test` and `bash scripts/test-dev.sh`. Neither command deploys.
+>
+> GitHub Actions is paused. Record the revision, commands and results in your review.
+> Keep Actions disabled until the owner explicitly resumes it.
+
 ## 1. Deployment path
+
+The [verification workflow](.github/workflows/cdk.yml) describes local template and operator checks.
+It has no deployment step. The nine DEV invocations below exercise a deployed function. The
+[17-request Java contract](https://github.com/Project-Gee-MH-Advocacy/GeeTestingPlatform/tree/main/agent)
+runs separately against a local adapter.
 
 ```mermaid
 flowchart TD
@@ -25,7 +30,7 @@ flowchart TD
     C -->|No| H
     C -->|Yes| D["Review template diff"]
     D --> E["Deploy private Lambda"]
-    E --> F{"Deployed digest matches?"}
+    E --> F{"Runtime and digest match?"}
     F -->|Yes| G["Check nine synthetic responses"]
     F -->|No| I["Stop and inspect stack events"]
 ```
@@ -35,7 +40,7 @@ The application limits the synthetic request itself to three seconds. Its execut
 the stack log group. Logs expire after seven days. Stack deletion removes the group.
 The function has no URL, API Gateway, schedule, model permission or grant to read the prior application.
 
-The private backend supplies the tested Java 21 JAR. Never commit it, a cloud assembly, account configuration or credentials here.
+Use a tested Java 21 JAR from the corresponding private backend revision. Never commit it, a cloud assembly, account configuration or credentials here.
 The stack stages the JAR with the CDK bootstrap assets of the selected environment.
 Building and testing a template performs no deployment. AWS deployment and invocations can incur charges.
 
@@ -93,7 +98,7 @@ An unavailable outcome is expected for the malformed request even though the map
 
 ## 4. Recover a failed change
 
-On account or digest mismatch, stop and inspect the profile and build record. On a failed deployment,
+On account, runtime or digest mismatch, stop and inspect the profile and build record. On a failed deployment,
 inspect CloudFormation events and wait for rollback to finish. A failed smoke test after a successful update
 does not roll the function back automatically. Restore the last verified CDK revision and matching archive,
 review the diff, deploy and repeat smoke verification. For a first deployment, keep the stack isolated
