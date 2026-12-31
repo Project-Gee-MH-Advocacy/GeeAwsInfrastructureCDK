@@ -30,12 +30,12 @@ flowchart TD
     F -->|No| I["Stop and inspect stack events"]
 ```
 
-[DevStack](lib/dev-stack.ts) creates one Java 17 function with 512 MiB and a 15-second timeout.
+[DevStack](lib/dev-stack.ts) creates one Java 21 function with 512 MiB and a 15-second timeout.
 The application limits the synthetic request itself to three seconds. Its execution role writes only to
 the stack log group. Logs expire after seven days. Stack deletion removes the group.
 The function has no URL, API Gateway, schedule, model permission or grant to read the prior application.
 
-The private backend supplies the JAR. Never commit it, a cloud assembly, account configuration or credentials here.
+The private backend supplies the tested Java 21 JAR. Never commit it, a cloud assembly, account configuration or credentials here.
 The stack stages the JAR with the CDK bootstrap assets of the selected environment.
 Building and testing a template performs no deployment. AWS deployment and invocations can incur charges.
 
@@ -51,7 +51,7 @@ bash scripts/test-dev.sh
 
 The [template tests](test/dev.test.ts) synthesize a disposable fixture and check the handler, role, logs and
 absent public routes. The [operator tests](scripts/test-dev.sh) replace AWS, CDK and npm with local fixtures.
-They check the exact request sequence and simulate identity mismatch, digest drift and failed deployment.
+They check the exact request sequence and simulate identity mismatch, runtime or digest drift and failed deployment.
 They also reject leaked answer text, the wrong outcome, an unexpected invocation status, a missing reply
 and acceptance of a malformed request. Neither test calls a live AWS service.
 Use a separate directory per concurrent build. A fresh npm cache requires registry access.
@@ -75,7 +75,7 @@ especially IAM grants, replacements, public reachability and log retention.
 The [operator wrapper](scripts/dev.sh) does not bootstrap an account or accept an alternate stack name.
 
 After the diff is approved, run `bash scripts/dev.sh deploy`. CDK requests confirmation for changes.
-The wrapper then checks the deployed Lambda digest and invokes eight named scenarios and one malformed request.
+The wrapper verifies the deployed Lambda uses `java21` and the approved JAR digest before invoking eight named scenarios and one malformed request.
 Use `bash scripts/dev.sh smoke` to repeat all nine invocations against an existing DEV stack.
 Each invocation must return status 200 with no function error. Only the ready case may return answer fields.
 

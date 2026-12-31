@@ -61,8 +61,12 @@ case "$1 $2" in
     if [[ $FAULT == missing ]]; then echo None; else echo SyntheticFunction; fi
     ;;
   'lambda get-function-configuration')
-    [[ $4 == SyntheticFunction && $6 == CodeSha256 ]]
-    if [[ $FAULT == drift ]]; then echo mismatch; else openssl dgst -sha256 -binary < "$GEE_AGENT_JAR" | openssl base64 -A; fi
+    [[ $4 == SyntheticFunction && $6 == '[Runtime,CodeSha256]' && $8 == json ]]
+    runtime=java21
+    digest=$(openssl dgst -sha256 -binary < "$GEE_AGENT_JAR" | openssl base64 -A)
+    if [[ $FAULT == drift ]]; then digest=mismatch; fi
+    if [[ $FAULT == runtime ]]; then runtime=unknown; fi
+    printf '["%s","%s"]\n' "$runtime" "$digest"
     ;;
   'lambda invoke')
     [[ $4 == SyntheticFunction && $6 == RequestResponse && $8 == raw-in-base64-out && $9 == --payload ]]
@@ -160,6 +164,9 @@ reject deploy deploy
 [[ $(tail -1 trace) == 'cdk deploy' ]]
 reject smoke drift
 [[ $(tail -1 trace) == 'aws lambda get-function-configuration' ]]
+reject smoke runtime
+[[ $(tail -1 trace) == 'aws lambda get-function-configuration' ]]
+grep -Fxq 'Expected the tested JAR on the Java 21 runtime.' output
 reject smoke missing
 [[ $(tail -1 trace) == 'aws cloudformation describe-stacks' ]]
 reject smoke function

@@ -36,7 +36,7 @@ export class DevStack extends Stack {
     })
     logGroup.grantWrite(execution)
     const handler = new LambdaFunction(this, 'SyntheticRequest', {
-      runtime: Runtime.JAVA_17,
+      runtime: Runtime.JAVA_21,
       code: Code.fromAsset(props.jarPath),
       handler: 'com.projectgee.backend.DevHandler::handleRequest',
       role: execution,

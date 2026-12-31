@@ -20,7 +20,7 @@ jobs:
           npm test
           bash -n scripts/dev.sh
           bash scripts/test-dev.sh
-          jar --create --file "$RUNNER_TEMP/sample.jar" -C dist lib
+          "$JAVA_HOME_21_X64/bin/jar" --create --file "$RUNNER_TEMP/sample.jar" -C dist lib
           export GEE_DEV_ACCOUNT="$(printf '%012d' 42)"
           export GEE_AGENT_JAR="$RUNNER_TEMP/sample.jar"
           export GEE_AGENT_SHA256="$(sha256sum "$GEE_AGENT_JAR" | cut -d' ' -f1)"

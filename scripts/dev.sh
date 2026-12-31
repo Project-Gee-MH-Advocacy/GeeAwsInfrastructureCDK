@@ -83,8 +83,10 @@ smoke() {
   name=$(dev_aws cloudformation describe-stacks --stack-name "$stack" \
     --query "Stacks[0].Outputs[?OutputKey=='FunctionName'].OutputValue | [0]" --output text)
   [[ $name =~ ^[A-Za-z0-9_-]{1,64}$ && $name != None ]] || fail 'Missing or invalid FunctionName output.'
-  deployed=$(dev_aws lambda get-function-configuration --function-name "$name" --query CodeSha256 --output text)
-  [[ $deployed == "$expected" ]] || fail 'Deployed function differs from the tested JAR.'
+  deployed=$(dev_aws lambda get-function-configuration --function-name "$name" \
+    --query '[Runtime,CodeSha256]' --output json)
+  jq -es --arg digest "$expected" '. == [["java21", $digest]]' <<< "$deployed" >/dev/null 2>&1 \
+    || fail 'Expected the tested JAR on the Java 21 runtime.'
   for scenario in map unsupported missing stale unsafe cancel timeout interrupted extra-field; do
     printf -v payload '{"scenario":"%s"}' "$scenario"
     case $scenario in

@@ -21,13 +21,13 @@ test('rejects an unspecified account and unverified asset before synthesis', () 
   assert.throws(() => new DevStack(new App(), { ...inputs, digest: '0'.repeat(64) }), /digest/)
 })
 
-test('one private Java handler with bounded logging and no data or inference privileges', () => {
+test('one private Java 21 handler with bounded logging and no data or inference privileges', () => {
   const stack = new DevStack(new App({ outdir: join(directory, 'assembly') }), inputs)
   assert.equal(stack.region, region)
   const template = Template.fromStack(stack)
   template.resourceCountIs('AWS::Lambda::Function', 1)
   template.hasResourceProperties('AWS::Lambda::Function', {
-    Runtime: 'java17', Timeout: 15, MemorySize: 512,
+    Runtime: 'java21', Timeout: 15, MemorySize: 512,
     Handler: 'com.projectgee.backend.DevHandler::handleRequest'
   })
   template.hasResourceProperties('AWS::Logs::LogGroup', { RetentionInDays: 7 })
