@@ -79,20 +79,30 @@ verify_account() {
 }
 
 smoke() {
-  local name deployed scenario outcome
+  local name deployed scenario outcome payload
   name=$(dev_aws cloudformation describe-stacks --stack-name "$stack" \
     --query "Stacks[0].Outputs[?OutputKey=='FunctionName'].OutputValue | [0]" --output text)
   [[ $name =~ ^[A-Za-z0-9_-]{1,64}$ && $name != None ]] || fail 'Missing or invalid FunctionName output.'
   deployed=$(dev_aws lambda get-function-configuration --function-name "$name" --query CodeSha256 --output text)
   [[ $deployed == "$expected" ]] || fail 'Deployed function differs from the tested JAR.'
-  for scenario in map unsupported cancel; do
+  for scenario in map unsupported missing stale unsafe cancel timeout interrupted extra-field; do
+    printf -v payload '{"scenario":"%s"}' "$scenario"
     case $scenario in
       map) outcome=ready ;;
-      unsupported) outcome=unavailable ;;
+      unsupported|missing|stale|unsafe) outcome=unavailable ;;
       cancel) outcome=cancelled ;;
+      timeout) outcome=timed_out ;;
+      interrupted) outcome=interrupted ;;
+      extra-field)
+        payload='{"scenario":"map","extra":true}'
+        outcome=unavailable
+        ;;
+      *) fail 'Unknown smoke scenario.' ;;
     esac
+    # Do not reuse a previous success if an invocation returns no response body.
+    : > "$scratch/reply"
     dev_aws lambda invoke --function-name "$name" --invocation-type RequestResponse \
-      --cli-binary-format raw-in-base64-out --payload "{\"scenario\":\"$scenario\"}" \
+      --cli-binary-format raw-in-base64-out --payload "$payload" \
       --output json "$scratch/reply" > "$scratch/status"
     jq -es 'length == 1 and (.[0] | .StatusCode == 200 and (has("FunctionError") | not))' \
       "$scratch/status" >/dev/null 2>&1 || fail "Invocation failed for $scenario."

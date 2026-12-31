@@ -66,23 +66,36 @@ case "$1 $2" in
     ;;
   'lambda invoke')
     [[ $4 == SyntheticFunction && $6 == RequestResponse && $8 == raw-in-base64-out && $9 == --payload ]]
+    printf 'fixture %s\n' "${10}" >> "$TRACE"
     case "${10}" in
       '{"scenario":"map"}') result=ready ;;
       '{"scenario":"unsupported"}') result=unavailable ;;
+      '{"scenario":"missing"}') result=unavailable ;;
+      '{"scenario":"stale"}') result=unavailable ;;
+      '{"scenario":"unsafe"}') result=unavailable ;;
       '{"scenario":"cancel"}') result=cancelled ;;
+      '{"scenario":"timeout"}') result=timed_out ;;
+      '{"scenario":"interrupted"}') result=interrupted ;;
+      '{"scenario":"map","extra":true}') result=unavailable ;;
       *) exit 93 ;;
     esac
+    if [[ $FAULT == wrong-outcome && $result == timed_out ]]; then result=interrupted; fi
+    if [[ $FAULT == accepts-extra && ${10} == *'"extra":true'* ]]; then result=ready; fi
     coverage=100
     if [[ $FAULT == coverage ]]; then coverage=50; fi
     if [[ $result == ready ]]; then
       printf '{"outcome":"ready","coveragePercent":%s,"citations":["guide"],"answer":"Printed maps are available at the welcome desk.","ask":"Could you explain where to find a map?"}\n' "$coverage" > "${!#}"
-    elif [[ $FAULT == leakage ]]; then
+    elif [[ $FAULT == leakage && $result == interrupted ]]; then
       printf '{"outcome":"%s","answer":"HIDDEN_RESPONSE"}\n' "$result" > "${!#}"
+    elif [[ $FAULT == empty-body && ${10} == '{"scenario":"stale"}' ]]; then
+      : # Simulate a missing response after another unavailable result.
     else
       printf '{"outcome":"%s"}\n' "$result" > "${!#}"
     fi
     if [[ $FAULT == function ]]; then
       printf '{"StatusCode":200,"FunctionError":"Handled"}\n'
+    elif [[ $FAULT == wrong-status ]]; then
+      printf '{"StatusCode":202}\n'
     else
       printf '{"StatusCode":200}\n'
     fi
@@ -109,6 +122,22 @@ reject() {
   if grep -q HIDDEN_RESPONSE output; then exit 1; fi
 }
 
+check_smoke_sequence() {
+  [[ $(grep -c '^aws lambda invoke$' trace) == 9 ]]
+  grep '^fixture ' trace > actual
+  cmp actual - <<'EXPECTED'
+fixture {"scenario":"map"}
+fixture {"scenario":"unsupported"}
+fixture {"scenario":"missing"}
+fixture {"scenario":"stale"}
+fixture {"scenario":"unsafe"}
+fixture {"scenario":"cancel"}
+fixture {"scenario":"timeout"}
+fixture {"scenario":"interrupted"}
+fixture {"scenario":"map","extra":true}
+EXPECTED
+}
+
 invoke synth ok
 [[ $(cat trace) == $'npm ci --ignore-scripts --no-audit --no-fund\nnpm run build\ncdk synth' ]]
 cp trace previous
@@ -118,10 +147,10 @@ invoke diff ok
 [[ $(head -1 trace) == 'aws sts get-caller-identity' && $(tail -1 trace) == 'cdk diff' ]]
 invoke deploy ok
 grep -qx 'cdk deploy' trace
-[[ $(grep -c 'aws lambda invoke' trace) == 3 ]]
+check_smoke_sequence
 if grep -q HIDDEN_RESPONSE output; then exit 1; fi
 invoke smoke ok
-[[ $(grep -c 'aws lambda invoke' trace) == 3 ]]
+check_smoke_sequence
 if grep -Eq '^npm|^cdk|HIDDEN_RESPONSE' trace output; then exit 1; fi
 reject deploy account
 [[ $(cat trace) == 'aws sts get-caller-identity' ]]
@@ -136,6 +165,15 @@ reject smoke missing
 reject smoke function
 reject smoke coverage
 reject smoke leakage
+grep -Fxq 'Unexpected result for interrupted.' output
+reject smoke wrong-outcome
+grep -Fxq 'Unexpected result for timeout.' output
+reject smoke wrong-status
+grep -Fxq 'Invocation failed for map.' output
+reject smoke accepts-extra
+grep -Fxq 'Unexpected result for extra-field.' output
+reject smoke empty-body
+grep -Fxq 'Unexpected result for stale.' output
 reject destroy ok
 for conflict in 'AWS_PROFILE=other' 'AWS_REGION=other' 'AWS_ENDPOINT_URL_STS=custom' 'AWS_SESSION_TOKEN=fixture' \
   'GEE_DEV_ACCOUNT=' 'GEE_AGENT_SHA256=' 'GEE_AGENT_JAR=missing'; do

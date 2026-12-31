@@ -2,7 +2,11 @@
 
 Build the private **GeeAgentPipelineDev** stack in Canada Central from a tested Java archive.
 It serves fictional library scenarios through authenticated Lambda invocation. There is no website endpoint,
-live model call or patient data store. A GitHub push tests the stack without deploying it.
+live model call or patient data store.
+
+**Deployment status** — GitHub Actions is paused. No AWS deployment or live smoke test was performed for this change.
+The [verification workflow](.github/workflows/cdk.yml) checks a synthetic build when Actions runs.
+It has no deployment step.
 
 [Verify locally](#2-verify-locally) · [Deploy to DEV](#3-deploy-to-dev) · [Recover](#4-recover-a-failed-change)
 
@@ -19,7 +23,7 @@ flowchart TD
     C -->|Yes| D["Review template diff"]
     D --> E["Deploy private Lambda"]
     E --> F{"Deployed digest matches?"}
-    F -->|Yes| G["Check three synthetic responses"]
+    F -->|Yes| G["Check nine synthetic responses"]
     F -->|No| I["Stop and inspect stack events"]
 ```
 
@@ -43,8 +47,10 @@ bash scripts/test-dev.sh
 ```
 
 The [template tests](test/dev.test.ts) synthesize a disposable fixture and check the handler, role, logs and
-absent public routes. The [operator tests](scripts/test-dev.sh) use fake commands to check identity, digest drift,
-failed deploys, hidden reply text and rollback preconditions. Neither test calls a live AWS service.
+absent public routes. The [operator tests](scripts/test-dev.sh) replace AWS, CDK and npm with local fixtures.
+They check the exact request sequence and simulate identity mismatch, digest drift and failed deployment.
+They also reject leaked answer text, the wrong outcome, an unexpected invocation status, a missing reply
+and acceptance of a malformed request. Neither test calls a live AWS service.
 Use a separate directory per concurrent build. A fresh npm cache requires registry access.
 
 ## 3. Deploy to DEV
@@ -66,14 +72,21 @@ especially IAM grants, replacements, public reachability and log retention.
 The [operator wrapper](scripts/dev.sh) does not bootstrap an account or accept an alternate stack name.
 
 After the diff is approved, run `bash scripts/dev.sh deploy`. CDK requests confirmation for changes.
-The wrapper then checks the deployed Lambda digest and invokes these three cases.
-Use `bash scripts/dev.sh smoke` to repeat verification without a deployment.
+The wrapper then checks the deployed Lambda digest and invokes eight named scenarios and one malformed request.
+Use `bash scripts/dev.sh smoke` to repeat all nine invocations against an existing DEV stack.
+Each invocation must return status 200 with no function error. Only the ready case may return answer fields.
 
-| Scenario      | Expected result                                       |
-| ------------- | ----------------------------------------------------- |
-| `map`         | Exact map reply, one guide citation and full coverage |
-| `unsupported` | Only the unavailable outcome                          |
-| `cancel`      | Only the cancelled outcome                            |
+| Request                                     | Expected response                                                                  |
+| ------------------------------------------- | ---------------------------------------------------------------------------------- |
+| `map`                                       | `ready`, exact answer and follow-up question, one guide citation and 100% coverage |
+| `unsupported`, `missing`, `stale`, `unsafe` | Only `{"outcome":"unavailable"}`                                                   |
+| `cancel`                                    | Only `{"outcome":"cancelled"}`                                                     |
+| `timeout`                                   | Only `{"outcome":"timed_out"}`                                                     |
+| `interrupted`                               | Only `{"outcome":"interrupted"}`                                                   |
+| `{"scenario":"map","extra":true}`           | Only `{"outcome":"unavailable"}`                                                   |
+
+The wrapper stops at the first failure and prints the scenario name without the response body.
+An unavailable outcome is expected for the malformed request even though the map scenario itself is valid.
 
 ## 4. Recover a failed change
 
