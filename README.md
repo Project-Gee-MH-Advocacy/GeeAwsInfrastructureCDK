@@ -24,7 +24,10 @@ runs separately against a local adapter.
 flowchart TD
     accTitle: Validate and deploy the isolated DEV pipeline
     accDescr: An operator checks a tested JAR and DEV identity before a CDK diff and deployment. Smoke tests check the deployed bytes and contract.
-    A["Tested Java archive"] --> B{"Digest matches?"}
+    R["GeeRpcFormat v1"] --> L["GeeAgentBusinessLogicImpl"]
+    L --> A["Private agent.jar"]
+    T["Handler and telemetry"] --> A
+    A --> B{"Digest matches?"}
     B -->|Yes| C{"DEV identity matches?"}
     B -->|No| H["Stop before deployment"]
     C -->|No| H
@@ -40,7 +43,20 @@ The application limits the synthetic request itself to three seconds. Its execut
 the stack log group. Logs expire after seven days. Stack deletion removes the group.
 The function has no URL, API Gateway, schedule, model permission or grant to read the prior application.
 
-Use a tested Java 21 JAR from the corresponding private backend revision. Never commit it, a cloud assembly, account configuration or credentials here.
+### Choose the deployment artifact
+
+The [private DEV build](https://github.com/Project-Gee-MH-Advocacy/GeeTechnicalDocumentation#java-development-stack) produces three Java 21 archives. Only **`agent.jar`** includes the Lambda entry point.
+
+| Artifact | What it proves |
+| --- | --- |
+| `GeeRpcFormat.jar` | The 20 v1 schemas and validator can be built in isolation. |
+| `GeeAgentBusinessLogicImpl.jar` | The prompt, orchestration and evidence checks work without Lambda. |
+| `agent.jar` | The handler, counters and tested libraries can run together. Use this file for the stack. |
+
+Record the backend commit, the CDK commit and the SHA-256 digest of the combined JAR together.
+If the digest differs, stop and compare the selected file with the reviewed build. A ZIP digest cannot
+identify the JAR inside it. Keep archives, cloud assemblies, account configuration and credentials out of Git.
+
 The stack stages the JAR with the CDK bootstrap assets of the selected environment.
 Building and testing a template performs no deployment. AWS deployment and invocations can incur charges.
 
