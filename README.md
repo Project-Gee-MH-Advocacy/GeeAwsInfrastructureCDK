@@ -9,7 +9,7 @@ It has no website endpoint, live model call or patient data store.
 [Deployment path](#1-deployment-path) · [Verify locally](#2-verify-locally) ·
 [Deploy to DEV](#3-deploy-to-dev) · [Recover a failed change](#4-recover-a-failed-change)
 
-> **Local verification** · After [installing dependencies](#2-verify-locally), run `npm test` and `bash scripts/test-dev.sh`. Neither command deploys.
+> **Local verification** · After [installing dependencies](#2-verify-locally), run `npm test` and `sh scripts/test-dev.sh`. Neither command deploys.
 >
 > GitHub Actions is paused. Record the revision, commands and results in your review.
 > Keep Actions disabled until the owner explicitly resumes it.
@@ -63,20 +63,26 @@ Building and testing a template performs no deployment. AWS deployment and invoc
 
 ## 2. Verify locally
 
-Use Node.js 24, npm, Bash, OpenSSL and jq. Run from the repository root.
+Use a JDK 21 installation with `java` and `javac` on your path, a POSIX shell, jq, Node.js 24 and npm.
+Run from the repository root.
 
 ```bash
 npm ci --ignore-scripts --no-audit --no-fund
 npm test
-bash scripts/test-dev.sh
+sh scripts/test-dev.sh
 ```
 
 The [template tests](test/dev.test.ts) synthesize a disposable fixture and check the handler, role, logs and
-absent public routes. The [operator tests](scripts/test-dev.sh) replace AWS, CDK and npm with local fixtures.
+absent public routes. The [Java operator tests](test/DevTest.java) replace AWS, CDK and npm with local fixtures.
 They check the exact request sequence and simulate identity mismatch, runtime or digest drift and failed deployment.
 They also reject leaked answer text, the wrong outcome, an unexpected invocation status, a missing reply
 and acceptance of a malformed request. Neither test calls a live AWS service.
 Use a separate directory per concurrent build. A fresh npm cache requires registry access.
+
+Keep operator logic and its tests in Java 21. The two shell launchers locate the project, preserve relative
+archive paths and run the JDK. TypeScript defines the CDK stack and its template assertions.
+The [operator](scripts/Dev.java) hashes a private copy of the JAR with the JDK and uses jq to verify
+the exact JSON response for each scenario. Neither the checks nor deployment require Python.
 
 ## 3. Deploy to DEV
 
@@ -87,8 +93,8 @@ to its approved lowercase digest. Use the same artifact throughout. Never fill i
 from an unverified download.
 
 ```bash
-bash scripts/dev.sh synth
-bash scripts/dev.sh diff
+sh scripts/dev.sh synth
+sh scripts/dev.sh diff
 ```
 
 Synthesis disables lookups and credential discovery. The connected commands reject conflicting profiles,
@@ -96,9 +102,9 @@ credential overrides, a different account or region and changed artifact bytes. 
 especially IAM grants, replacements, public reachability and log retention.
 The [operator wrapper](scripts/dev.sh) does not bootstrap an account or accept an alternate stack name.
 
-After the diff is approved, run `bash scripts/dev.sh deploy`. CDK requests confirmation for changes.
+After the diff is approved, run `sh scripts/dev.sh deploy`. CDK requests confirmation for changes.
 The wrapper verifies the deployed Lambda uses `java21` and the approved JAR digest before invoking eight named scenarios and one malformed request.
-Use `bash scripts/dev.sh smoke` to repeat all nine invocations against an existing DEV stack.
+Use `sh scripts/dev.sh smoke` to repeat all nine invocations against an existing DEV stack.
 Each invocation must return status 200 with no function error. Only the ready case may return answer fields.
 
 | Request                                     | Expected response                                                                  |
