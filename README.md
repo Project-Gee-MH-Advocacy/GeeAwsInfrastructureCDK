@@ -49,11 +49,12 @@ The function has no URL, API Gateway, schedule, model permission or grant to rea
 
 The [private DEV build](https://github.com/Project-Gee-MH-Advocacy/GeeTechnicalDocumentation#java-development-stack) produces three Java 21 archives. Only **`agent.jar`** includes the Lambda entry point.
 
-| Artifact | What it proves |
-| --- | --- |
-| `GeeRpcFormat.jar` | The 20 v1 schemas and validator can be built in isolation. |
-| `GeeAgentBusinessLogicImpl.jar` | The prompt, orchestration and evidence checks work without Lambda. |
-| `agent.jar` | The handler, counters and tested libraries can run together. Use this file for the stack. |
+- **Artifact** — `GeeRpcFormat.jar`
+  - **What it proves** — The 20 v1 schemas and validator can be built in isolation.
+- **Artifact** — `GeeAgentBusinessLogicImpl.jar`
+  - **What it proves** — The prompt, orchestration and evidence checks work without Lambda.
+- **Artifact** — `agent.jar`
+  - **What it proves** — The handler, counters and tested libraries can run together. Use this file for the stack.
 
 Record the backend commit, the CDK commit and the SHA-256 digest of the combined JAR together.
 If the digest differs, stop and compare the selected file with the reviewed build. A ZIP digest cannot
@@ -108,14 +109,18 @@ The wrapper verifies the deployed Lambda uses `java21` and the approved JAR dige
 Use `sh scripts/dev.sh smoke` to repeat all nine invocations against an existing DEV stack.
 Each invocation must return status 200 with no function error. Only the ready case may return answer fields.
 
-| Request                                     | Expected response                                                                  |
-| ------------------------------------------- | ---------------------------------------------------------------------------------- |
-| `map`                                       | `ready`, exact answer and follow-up question, one guide citation and 100% coverage |
-| `unsupported`, `missing`, `stale`, `unsafe` | Only `{"outcome":"unavailable"}`                                                   |
-| `cancel`                                    | Only `{"outcome":"cancelled"}`                                                     |
-| `timeout`                                   | Only `{"outcome":"timed_out"}`                                                     |
-| `interrupted`                               | Only `{"outcome":"interrupted"}`                                                   |
-| `{"scenario":"map","extra":true}`           | Only `{"outcome":"unavailable"}`                                                   |
+- **Request** — `map`
+  - **Expected response** — `ready`, exact answer and follow-up question, one guide citation and 100% coverage
+- **Request** — `unsupported`, `missing`, `stale`, `unsafe`
+  - **Expected response** — Only `{"outcome":"unavailable"}`
+- **Request** — `cancel`
+  - **Expected response** — Only `{"outcome":"cancelled"}`
+- **Request** — `timeout`
+  - **Expected response** — Only `{"outcome":"timed_out"}`
+- **Request** — `interrupted`
+  - **Expected response** — Only `{"outcome":"interrupted"}`
+- **Request** — `{"scenario":"map","extra":true}`
+  - **Expected response** — Only `{"outcome":"unavailable"}`
 
 The wrapper stops at the first failure and prints the scenario name without the response body.
 An unavailable outcome is expected for the malformed request even though the map scenario itself is valid.
