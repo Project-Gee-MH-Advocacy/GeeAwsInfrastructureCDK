@@ -141,16 +141,20 @@ final class Dev {
                 return;
             }
             cdk.addAll(List.of("--profile", PROFILE, "--exclusively"));
-            switch (action) {
-                case "diff" -> cdk.add("--method=template");
-                case "deploy" -> cdk.addAll(List.of("--require-approval", "any-change"));
-                default -> throw new IllegalArgumentException("Invalid stack operation.");
-            }
+            cdk.addAll(connectedFlags(action));
             runner.run(cdk, env, null);
             if (action.equals("diff")) return;
             verifyAccount();
         }
         smoke();
+    }
+
+    static List<String> connectedFlags(String action) {
+        return switch (action) {
+            case "diff" -> List.of("--method=template");
+            case "deploy" -> List.of("--require-approval", "any-change");
+            default -> throw new IllegalArgumentException("Invalid stack operation.");
+        };
     }
 
     private Path aws(String... arguments) throws Exception {
@@ -172,6 +176,17 @@ final class Dev {
                 .redirectOutput(DISCARD).redirectError(DISCARD).start().waitFor() == 0;
     }
 
+    static String expectedOutcome(String scenario) {
+        return switch (scenario) {
+            case "map" -> "ready";
+            case "unsupported", "missing", "stale", "unsafe", "extra-field" -> "unavailable";
+            case "cancel" -> "cancelled";
+            case "timeout" -> "timed_out";
+            case "interrupted" -> "interrupted";
+            default -> throw new IllegalStateException("Unknown smoke scenario.");
+        };
+    }
+
     private void smoke() throws Exception {
         String name = Files.readString(aws("cloudformation", "describe-stacks", "--stack-name", STACK,
                 "--query", "Stacks[0].Outputs[?OutputKey=='FunctionName'].OutputValue | [0]", "--output", "text")).strip();
@@ -183,14 +198,7 @@ final class Dev {
                 "Expected the tested JAR on the Java 21 runtime.");
         for (String scenario : List.of("map", "unsupported", "missing", "stale", "unsafe", "cancel",
                                        "timeout", "interrupted", "extra-field")) {
-            String outcome = switch (scenario) {
-                case "map" -> "ready";
-                case "unsupported", "missing", "stale", "unsafe", "extra-field" -> "unavailable";
-                case "cancel" -> "cancelled";
-                case "timeout" -> "timed_out";
-                case "interrupted" -> "interrupted";
-                default -> throw new IllegalStateException("Unknown smoke scenario.");
-            };
+            String outcome = expectedOutcome(scenario);
             String payload = scenario.equals("extra-field") ? "{\"scenario\":\"map\",\"extra\":true}"
                     : "{\"scenario\":\"" + scenario + "\"}";
             Path reply = Files.writeString(scratch.resolve("reply"), "");
