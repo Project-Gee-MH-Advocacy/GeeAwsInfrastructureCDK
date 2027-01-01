@@ -1,6 +1,6 @@
 # GeeAwsInfrastructureCDK
 
-[ProjectGee.com](https://projectgee.com/) · [How Gee works](https://projectgee.com/rights/how-it-works) · [Technical documentation](https://github.com/Project-Gee-MH-Advocacy/GeeTechnicalDocumentation#readme) · [DEV architecture](https://github.com/Project-Gee-MH-Advocacy/GeeTechnicalDocumentation/blob/main/examples/GeeAwsInfrastructureCDK.md)
+[ProjectGee.com](https://projectgee.com/) · [How Gee works](https://projectgee.com/rights/how-it-works) · [Technical documentation](https://github.com/Project-Gee-MH-Advocacy/GeeTechnicalDocumentation#readme) · [DEV architecture](https://github.com/Project-Gee-MH-Advocacy/GeeTechnicalDocumentation/blob/main/documentation/examples/GeeAwsInfrastructureCDK.md)
 
 Build **GeeAgentPipelineDev** from a tested Java 21 archive using AWS CDK and TypeScript.
 This private Lambda in Canada Central runs fictional scenarios through authenticated invocations.
