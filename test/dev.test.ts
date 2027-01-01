@@ -1,5 +1,5 @@
 import { App } from 'aws-cdk-lib'
-import { Template } from 'aws-cdk-lib/assertions'
+import { Match, Template } from 'aws-cdk-lib/assertions'
 import { strict as assert } from 'node:assert'
 import { createHash } from 'node:crypto'
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
@@ -28,6 +28,8 @@ test('one private Java 21 handler with bounded logging and no data or inference 
   template.resourceCountIs('AWS::Lambda::Function', 1)
   template.hasResourceProperties('AWS::Lambda::Function', {
     Runtime: 'java21', Timeout: 15, MemorySize: 512,
+    Code: { S3Bucket: Match.anyValue(), S3Key: Match.anyValue(), ZipFile: Match.absent() },
+    Layers: Match.absent(),
     Handler: 'com.projectgee.backend.DevHandler::handleRequest'
   })
   template.hasResourceProperties('AWS::Logs::LogGroup', { RetentionInDays: 7 })
