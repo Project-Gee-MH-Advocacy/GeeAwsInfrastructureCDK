@@ -7,7 +7,8 @@ This private Lambda in Canada Central runs fictional scenarios through authentic
 It has no website endpoint, live model call or patient data store.
 
 [Deployment path](#1-deployment-path) · [Verify locally](#2-verify-locally) ·
-[Deploy to DEV](#3-deploy-to-dev) · [Recover a failed change](#4-recover-a-failed-change)
+[Deploy to DEV](#3-deploy-to-dev) · [Recover a failed change](#4-recover-a-failed-change) ·
+[Preprod](#5-preprod)
 
 > **Local verification** · After [installing dependencies](#2-verify-locally), run `npm test` and `sh scripts/test-dev.sh`. Neither command deploys.
 >
@@ -130,3 +131,41 @@ and inspect the failure before retrying. Never redirect production traffic here.
 When changing the handler or a supported scenario, update the template assertions, smoke test and
 [consumer contract](https://github.com/Project-Gee-MH-Advocacy/GeeTestingPlatform/tree/main/agent)
 together. Report errors using synthetic cases and the failing step only.
+
+## 5. Preprod
+
+The separate [Preprod stack](lib/preprod-stack.ts) gives testers one address, **preprod.projectgee.com**.
+It reads the existing public Gamma snapshot in Canada Central. The Gamma staging banner stays visible.
+Use fictional details only. This is a public preview once connected. Requests can incur AWS charges.
+
+The regional REST API serves only GET and HEAD for ten fixed paths. Each points to the same path on
+gamma.projectgee.com. The integration discards the request body and maps no client headers or query
+parameters. It keeps the snapshot ID, security policy and page nonce together. Unknown paths, live
+chat, visitor counts and admin routes have no integration. The stack creates no roles or DNS records.
+
+1. Run the local checks in section 2. Confirm the target AWS account and set `GEE_PREPROD_ACCOUNT`
+   to its 12 digits. Keep the DEV launcher and the release workflows separate.
+2. For a new stack only, set `GEE_PREPROD_CERTIFICATE=PREFLIGHT`. This omits the domain and disables
+   the default URL. Never use this setting to update a connected site. It would remove the mapping.
+3. Generate and review the template. Use a clean output directory for each run.
+
+```bash
+npm run build
+CDK_OUTDIR=cdk.out node dist/bin/preprod.js
+jq -c . cdk.out/project-gee-com-preprod.template.json > cdk.out/preprod.json
+aws cloudformation validate-template --region ca-central-1 --template-body file://cdk.out/preprod.json
+```
+
+4. Review a CloudFormation change set for `project-gee-com-preprod` in `ca-central-1`. The first
+   change adds only API Gateway resources. After applying it, use the `PreviewApi` output and API
+   Gateway TestInvokeMethod for the home page, rights and robots.txt. Check the page nonce against
+   its content security policy. Verify one HTML Content-Type on pages and plain text on robots.txt.
+   Compare the snapshot and permissions policy with Gamma. REST mappings use the exact header
+   names sent over HTTP/1.1. Stop on unexpected routes, redirects, missing headers or errors.
+5. Request a DNS-validated regional ACM certificate for the exact Preprod name. Keep the validation
+   CNAME for renewal. Once ACM reports ISSUED, set `GEE_PREPROD_CERTIFICATE` to its ARN and repeat
+   step 3. Review the update for only a regional domain and base path mapping. After it succeeds,
+   add the `preprod` CNAME at the DNS provider using the `PreviewTarget` output.
+6. Check HTTPS, the Gamma banner, `x-gee-environment: preprod`, matching snapshot IDs, no-store,
+   noindex and blocked POSTs. If a check fails, withdraw only the new traffic CNAME and verify
+   that it stops resolving before removing a target. Preserve the validation record and all other hosts.
