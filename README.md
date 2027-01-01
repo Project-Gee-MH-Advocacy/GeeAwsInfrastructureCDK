@@ -6,7 +6,8 @@ Build **GeeAgentPipelineDev** from a tested Java 21 archive using AWS CDK and Ty
 This private Lambda in Canada Central runs fictional scenarios through authenticated invocations.
 It has no website endpoint, live model call or patient data store.
 
-[Verify locally](#2-verify-locally) · [Deploy to DEV](#3-deploy-to-dev) · [Recover](#4-recover-a-failed-change)
+[Deployment path](#1-deployment-path) · [Verify locally](#2-verify-locally) ·
+[Deploy to DEV](#3-deploy-to-dev) · [Recover a failed change](#4-recover-a-failed-change)
 
 > **Local verification** · After [installing dependencies](#2-verify-locally), run `npm test` and `bash scripts/test-dev.sh`. Neither command deploys.
 >
