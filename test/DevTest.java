@@ -41,7 +41,9 @@ final class DevTest implements Dev.Runner {
         Path jar = dir.resolve("app release.jar");
         try {
             Files.writeString(jar, "synthetic build\n");
-            new DevTest(jar).checkOperator();
+            var suite = new DevTest(jar);
+            suite.checkCli();
+            suite.checkOperator();
         } finally {
             Files.deleteIfExists(jar);
             Files.delete(dir);
@@ -124,7 +126,11 @@ final class DevTest implements Dev.Runner {
                         (fault.equals("after-deploy") && trace.contains("deploy")) ? "000000000007" : ACCOUNT + "\n");
                 case "cloudformation describe-stacks" -> {
                     check(command.get(8).equals("GeeAgentPipelineDev") && command.get(10).contains("FunctionName"), command);
-                    Files.writeString(output, fault.equals("missing") ? "None" : "SyntheticFunction");
+                    Files.writeString(output, switch (fault) {
+                        case "missing" -> "None";
+                        case "invalid" -> "not/a/function";
+                        default -> "SyntheticFunction";
+                    });
                 }
                 case "lambda get-function-configuration" -> {
                     check(command.get(8).equals("SyntheticFunction") && command.get(10).equals("[Runtime,CodeSha256]")
@@ -184,7 +190,68 @@ final class DevTest implements Dev.Runner {
         }
     }
 
+    // Give each child a private working directory and only local stand-ins on PATH.
+    private void checkCli() throws Exception {
+        Path root = Files.createTempDirectory(jar.getParent(), "operator ");
+        try {
+            Files.createDirectories(root.resolve("node_modules/.bin"));
+            Files.createSymbolicLink(root.resolve("node_modules/.bin/cdk"), Path.of("/usr/bin/true"));
+            Files.createSymbolicLink(root.resolve("npm"), Path.of("/usr/bin/true"));
+            Files.createSymbolicLink(root.resolve("jq"), Path.of("/usr/bin/false"));
+            Files.createSymbolicLink(root.resolve("aws"), Path.of("/usr/bin/false"));
+            Path lock = Files.createFile(root.resolve("package-lock.json"));
+            cli(root, 2, "Usage:");
+            cli(root, 2, "Usage:", "invalid");
+            cli(root, 1, "Missing package-lock.json", "synth");
+            Files.writeString(lock, "{}");
+            cli(root, 1, "Missing jq", "smoke");
+            cli(root, 1, "aws failed", "diff");
+            cli(root, 0, "ca-central-1 • synth", "synth");
+            Path empty = Files.createFile(root.resolve("empty.jar"));
+            exercise("synth", "", Map.of("GEE_AGENT_JAR", empty.toString()), "nonempty");
+            Files.writeString(empty, "not readable");
+            Files.setPosixFilePermissions(empty, java.util.Set.of());
+            if (!Files.isReadable(empty)) {
+                exercise("synth", "", Map.of("GEE_AGENT_JAR", empty.toString()), "readable");
+            }
+        } finally {
+            try (var paths = Files.walk(root)) {
+                for (Path path : paths.sorted(java.util.Comparator.reverseOrder()).toList()) Files.delete(path);
+            }
+        }
+    }
+
+    private void cli(Path root, int status, String message, String... args) throws Exception {
+        var cmd = new ArrayList<String>();
+        cmd.add(Path.of(System.getProperty("java.home"), "bin/java").toString());
+        String agent = System.getProperty("gee.test.agent");
+        if (agent != null) cmd.add(agent);
+        Path classes = Path.of(Dev.class.getProtectionDomain().getCodeSource().getLocation().toURI());
+        cmd.addAll(List.of("-cp", classes.toString(), "Dev"));
+        cmd.addAll(List.of(args));
+        var builder = new ProcessBuilder(cmd).directory(root.toFile()).redirectErrorStream(true);
+        builder.environment().clear();
+        builder.environment().putAll(Map.of("PATH", root.toString(), "GEE_DEV_ACCOUNT", ACCOUNT,
+                "GEE_AGENT_JAR", jar.toString(), "GEE_AGENT_SHA256", HexFormat.of().formatHex(digest)));
+        var process = builder.start();
+        String output = new String(process.getInputStream().readAllBytes(), UTF_8);
+        check(process.waitFor() == status && output.contains(message), message + " / " + output);
+    }
+
     private void checkOperator() throws Exception {
+        try {
+            Dev.connectedFlags("synth");
+            throw new AssertionError("synth cannot use a profile");
+        } catch (IllegalArgumentException expected) {
+            check(expected.getMessage().contains("Invalid stack"), expected);
+        }
+        try {
+            Dev.expectedOutcome("unknown");
+            throw new AssertionError("unreviewed scenario");
+        } catch (IllegalStateException expected) {
+            check(expected.getMessage().contains("Unknown smoke"), expected);
+        }
+        exercise("synth", "", Map.of("CDK_DEFAULT_ACCOUNT", ACCOUNT, "AWS_REGION", Dev.REGION), null);
         var sts = "sts get-caller-identity";
         exercise("destroy", "", Map.of(), "Invalid stack operation");
         check(trace.isEmpty(), trace);
@@ -215,6 +282,7 @@ final class DevTest implements Dev.Runner {
             check(trace.getLast().equals("lambda get-function-configuration"), trace);
         }
         exercise("smoke", "missing", Map.of(), "FunctionName");
+        exercise("smoke", "invalid", Map.of(), "FunctionName");
         check(trace.getLast().equals("cloudformation describe-stacks"), trace);
         for (String failure : List.of("function", "wrong-status", "duplicate-status")) {
             exercise("smoke", failure, Map.of(), "Invocation failed for map");
