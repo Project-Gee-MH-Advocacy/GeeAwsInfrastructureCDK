@@ -71,9 +71,11 @@ const pageTitles = [
   "                      html = html.replace('document.title=' + text,",
   "                                          f\"document.title='[{stage.upper()}] ' + \" + text)"
 ].join('\n')
-const styles = compactStyles.replace('@media(max-width:32em)', '@media(max-width:55em)')
+const datedStyles = compactStyles.replace('@media(max-width:32em)', '@media(max-width:55em)')
   .replace('#gee-preview .gee-divider{{display:none}}',
     '#gee-preview .gee-build{{flex-direction:column}} #gee-preview .gee-divider{{display:none}}')
+// Widen all six gaps together, easing back to the old spacing near the 55em breakpoint.
+const styles = datedStyles.replaceAll('1.15em', 'clamp(1.15em, 10vw - 4.5rem, 2em)')
 const banner = [
   start,
   "                  if req.get('domainName', '').lower() == 'preprod-' + host:",
@@ -135,7 +137,8 @@ export function previewTemplate(source: string, commit: string, deployedAt: stri
   result = once(result, compact ? notice : oldNotice, notice)
   result = once(result, updated ? previewGuard : originalGuard, previewGuard)
   const priorStyles = source.includes('#gee-preview:has(.gee-stage)') ? microscopeStyles : originalStyles
-  result = once(result, dated ? styles : compact ? compactStyles : updated ? priorStyles : dot, styles)
+  const priorDatedStyles = source.includes(datedStyles) ? datedStyles : styles
+  result = once(result, dated ? priorDatedStyles : compact ? compactStyles : updated ? priorStyles : dot, styles)
   result = result.replace('Preserve the fictional details warning and the verified snapshot.',
     'Keep the verified snapshot on both hosts and the fictional details warning only on the original host.')
   // The exported YAML can lose the middle dot. Preserve the original labels
