@@ -4,7 +4,11 @@ const originalGuard = "if req.get('domainName', '').lower() != host:"
 const previewGuard = "if req.get('domainName', '').lower() not in (host, 'preprod-' + host):"
 const originalRender = 'def render(path, nonce):'
 const defaultRender = 'def render(path, nonce, label=label):'
-const alphaRender = 'def render(path, nonce, label):'
+const legacyHeading = [
+  "heading = 'Preproduction  |  Alpha  |  For Testing Only' if req.get('domainName', '').lower() == 'alpha.projectgee.com' else label",
+  "                  return reply(200, render(path, nonce, heading), 'text/html')"
+].join('\n')
+const stageReply = "return reply(200, render(path, nonce), 'text/html')"
 const dot = "#gee-preview b::before{{content:'';border-radius:50%;width:7px;height:7px;background:currentColor}}"
 const originalStyles = [
   dot,
@@ -89,8 +93,22 @@ function once(source: string, before: string, after: string): string {
   return source.replace(before, after)
 }
 
-// The original Alpha notice can already supply a request-specific label.
-// Keep it and the original Gamma label separate from the two new hosts.
+// Remove only the retired Alpha override. A paired host still supplies its own
+// heading, timestamp and commit. Reject unknown or partial edits.
+export function restoreStageLabel(source: string): string {
+  const paired = source.includes(previewGuard)
+  const suffix = source.includes('show_warning=False') ? ', *, show_warning=True):' : '):'
+  const legacyRender = 'def render(path, nonce, label' + suffix
+  if (!source.includes(legacyRender)) {
+    if (source.includes('For Testing Only') || source.split(stageReply).length !== 2) throw new Error('Unexpected stage label')
+    return source
+  }
+  if (source.includes(stageReply)) throw new Error('Duplicate stage reply')
+  const restored = once(source, legacyHeading, stageReply)
+  return once(restored, legacyRender, paired ? 'def render(path, nonce, label=label' + suffix : originalRender)
+    .replace('          - Restrict the original testing notice to the original Alpha host.\n', '')
+}
+
 export function previewTemplate(source: string, commit: string, deployedAt: string): string {
   if (!/^[a-f0-9]{40}$/.test(commit)) throw new Error('Expected a full Git commit')
   if (!/^\d{4}-\d\d-\d\dT\d\d:\d\dZ$/.test(deployedAt) ||
@@ -109,10 +127,9 @@ export function previewTemplate(source: string, commit: string, deployedAt: stri
   if (previous.length !== Number(updated) || (updated && source.includes(originalGuard)) ||
       (!updated && (compact || source.includes('gee-stage')))) throw new Error('Partial preview change')
 
-  const alpha = source.includes('def render(path, nonce, label,') || source.includes(alphaRender)
-  const signature = alpha ? alphaRender : updated ? defaultRender : originalRender
-  const render = (alpha ? alphaRender : defaultRender).replace('):', ', *, show_warning=True):')
-  let result = once(source, compact ? render : signature, render)
+  const signature = updated ? defaultRender : originalRender
+  const render = defaultRender.replace('):', ', *, show_warning=True):')
+  let result = once(restoreStageLabel(source), compact ? render : signature, render)
   const priorTitle = source.includes('if not show_warning:') ? pageTitles : (dated ? tab : title) + ', 1)'
   result = once(result, priorTitle, pageTitles)
   result = once(result, compact ? notice : oldNotice, notice)
