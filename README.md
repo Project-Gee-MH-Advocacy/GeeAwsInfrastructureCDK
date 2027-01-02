@@ -150,7 +150,7 @@ Their 🧪 Pre-production banner shows the stage badge, “Deployed on” with t
 time, “Commit hash” with the first eight characters of the renderer commit, and “Preview for
 Testing”. The badges use darker shades of Alpha's yellow and Gamma's orange. The original
 hosts keep their colors and sample data notice. The `x-gee-snapshot` header identifies the pinned HTML.
-Keep the original Alpha testing notice in place before applying this change to Alpha.
+The renderer removes the retired Alpha heading and restores the default stage label.
 
 Run `npm test` on a clean, reviewed checkout. For each preview stack, pass its original YAML
 from `aws cloudformation get-template --template-stage Original --query TemplateBody --output json`
@@ -198,16 +198,6 @@ aws cloudformation validate-template --region ca-central-1 --template-body file:
 6. Check HTTPS, the Gamma banner, `x-gee-environment: preprod`, matching snapshot IDs, no-store,
    noindex and blocked POSTs. If a check fails, withdraw only the new traffic CNAME and verify
    that it stops resolving before removing a target. Preserve the validation record and all other hosts.
-
-### Alpha testing notice
-
-Only `alpha.projectgee.com` shows **Preproduction | Alpha | For Testing Only**.
-Keep the fictional details warning and the separate labels for other hosts.
-After `npm test`, pass the Alpha stack's original YAML as a JSON string to
-`node dist/bin/alpha-banner.js` on standard input. Review the output against the
-original. Only the Web renderer should change. Keep all stack parameters, routes
-and the pinned snapshot. Check all nine pages and the robots file. To roll back,
-restore the previous template with the same parameters.
 
 ## 6. Release access
 

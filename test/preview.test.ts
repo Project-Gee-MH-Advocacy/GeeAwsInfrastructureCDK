@@ -1,7 +1,6 @@
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
-import { alphaBanner } from '../bin/alpha-banner'
-import { previewTemplate as render } from '../bin/preview'
+import { previewTemplate as render, restoreStageLabel } from '../bin/preview'
 
 const previewTemplate = (source: string, commit: string) => render(source, commit, '2027-01-02T06:00Z')
 
@@ -24,8 +23,28 @@ const template = [
   "                  return reply(200, render(path, nonce), 'text/html')"
 ].join('\n')
 
+function withOldNotice(source: string): string {
+  return source.replace(/def render\(path, nonce(?:, label=label)?/, 'def render(path, nonce, label')
+    .replace("return reply(200, render(path, nonce), 'text/html')", [
+      "heading = 'Preproduction  |  Alpha  |  For Testing Only' if req.get('domainName', '').lower() == 'alpha.projectgee.com' else label",
+      "                  return reply(200, render(path, nonce, heading), 'text/html')"
+    ].join('\n'))
+}
+
+test('restores the stage label without touching the paired banner or fictional details warning', () => {
+  for (const source of [template, previewTemplate(template, sha)]) {
+    const legacy = withOldNotice(source)
+    assert.equal(restoreStageLabel(legacy), source)
+    assert.equal(restoreStageLabel(source), source)
+    assert.equal(previewTemplate(legacy, sha), previewTemplate(source, sha))
+    assert.throws(() => previewTemplate(legacy.replace('For Testing Only', 'custom'), sha))
+    assert.throws(() => previewTemplate(legacy.replace('nonce, label', 'nonce, label=label'), sha))
+    assert.throws(() => restoreStageLabel(legacy + "\nreturn reply(200, render(path, nonce), 'text/html')"))
+  }
+})
+
 test('only the paired preprod host gets the test tube, stage and spaced commit without the sample notice', () => {
-  for (const source of [template, alphaBanner(template)]) {
+  for (const source of [template, withOldNotice(template)]) {
     const result = previewTemplate(source, sha)
     assert.ok(result.includes("if req.get('domainName', '').lower() not in (host, 'preprod-' + host):"))
     assert.ok(result.includes("if req.get('domainName', '').lower() == 'preprod-' + host:"))
@@ -44,8 +63,8 @@ test('only the paired preprod host gets the test tube, stage and spaced commit w
     assert.equal(result.split('show_warning=False').length, 2)
     assert.ok(result.includes("return reply(200, render(path, nonce, heading, show_warning=False), 'text/html')"))
     assert.ok(result.indexOf('return reply(405)') < result.indexOf('Preview for Testing'))
-    assert.ok(result.endsWith(source.split('              try:')[1]!))
-    if (source !== template) assert.equal(alphaBanner(result), result)
+    assert.ok(result.endsWith(template.split('              try:')[1]!))
+    assert.ok(!result.includes('For Testing Only'))
     assert.equal(previewTemplate(result, sha), result)
     assert.equal(previewTemplate(result, 'b'.repeat(40)), result.replace('a3e48251', 'bbbbbbbb'))
   }
@@ -75,7 +94,7 @@ test('upgrades both microscope versions to the same darker badges as a fresh ins
     '  background:{"#fff5bd" if stage == "alpha" else "#ffb568"}}}',
     '#gee-preview .gee-stage{{border-color:#49301638;background:#49301608}}'
   ]
-  for (const source of [template, alphaBanner(template)]) {
+  for (const source of [template, withOldNotice(template)]) {
     const result = previewTemplate(source, sha)
     assert.ok(result.includes('background:{"#fff5bd" if stage == "alpha" else "#ffb568"}}}'))
     assert.ok(result.includes('background:{"#f5d760" if stage == "alpha" else "#ff8c37"}}}'))
