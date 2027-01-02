@@ -9,7 +9,9 @@ const selection = "heading = '" + title + "' if req.get('domainName', '').lower(
 // in a warm function serving more than one host.
 export function alphaBanner(source: string): string {
   const changes = [
-    [signature, 'def render(path, nonce, label):'],
+    [signature, source.includes('show_warning=False')
+      ? 'def render(path, nonce, label, *, show_warning=True):'
+      : 'def render(path, nonce, label):'],
     [call, selection + '\n                  ' + call.replace('path, nonce', 'path, nonce, heading')]
   ] as const
   if (!source.includes("host = stage + '.projectgee.com'") ||

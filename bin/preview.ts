@@ -16,9 +16,8 @@ const originalStyles = [
   '@media(max-width:30em){{#gee-preview .gee-divider{{display:none}}}}'
 ].join('\n              ')
 
-// Only the two new hosts render a stage badge. Their original counterparts
-// share the same function and keep their existing purple and green notices.
-const styles = [
+// Recognize both deployed versions exactly before replacing their markup.
+const microscopeStyles = [
   originalStyles,
   '#gee-preview:has(.gee-stage){{color:#493016;border-color:#49301626;',
   '  background:{"#fff5bd" if stage == "alpha" else "#ffb568"}}}',
@@ -26,13 +25,40 @@ const styles = [
 ].join('\n              ')
 
 const start = '              try:'
-const banner = [
+const microscopeBanner = [
   start,
   "                  if req.get('domainName', '').lower() == 'preprod-' + host:",
   '                      heading = (f\'<span>\\U0001f52c Preproduction <small class="gee-stage">({stage.upper()})</small></span> \'',
   '                                 \'<span class="gee-build"><span class="gee-divider">| </span>COMMIT | Preview for Testing</span>\')',
   "                      return reply(200, render(path, nonce, heading), 'text/html')"
 ].join('\n')
+
+const styles = [
+  dot,
+  '#gee-preview:has(.gee-stage){{color:#493016;border-color:#49301626;padding-block:8px;',
+  '  background:{"#fff5bd" if stage == "alpha" else "#ffb568"}}}',
+  '#gee-preview b:has(.gee-stage){{justify-content:center;flex-wrap:wrap;gap:.35em 1.15em}}',
+  '#gee-preview b:has(.gee-stage)::before{{display:none}}',
+  '#gee-preview .gee-name,#gee-preview .gee-build{{display:inline-flex;align-items:center;',
+  '  justify-content:center;flex-wrap:wrap;gap:.25em .65em}}',
+  '#gee-preview .gee-stage{{font:700 .84em/1.45 system-ui,sans-serif;letter-spacing:.05em;',
+  '  padding:.08em .58em;border-radius:5px;background:{"#f5d760" if stage == "alpha" else "#ff8c37"}}}',
+  '#gee-preview .gee-build{{font-weight:500;column-gap:1.15em}}',
+  '@media(max-width:32em){{#gee-preview b:has(.gee-stage){{flex-direction:column}}',
+  '  #gee-preview .gee-divider{{display:none}}}}'
+].join('\n              ')
+
+const banner = [
+  start,
+  "                  if req.get('domainName', '').lower() == 'preprod-' + host:",
+  '                      heading = (f\'<span class="gee-name">\\U0001f9ea Preproduction <small class="gee-stage">{stage.upper()}</small></span> \'',
+  '                                 \'<span class="gee-build"><span aria-hidden="true" class="gee-divider">| </span>COMMIT \'',
+  '                                 \'<span aria-hidden="true">|</span> Preview for Testing</span>\')',
+  "                      return reply(200, render(path, nonce, heading, show_warning=False), 'text/html')"
+].join('\n')
+const warning = "'<span>Sample answers only. Use fictional details.</span>"
+const oldNotice = warning + "</div>')"
+const notice = "+ (" + warning + "' if show_warning else '') + '</div>')"
 
 function once(source: string, before: string, after: string): string {
   if (source.split(before).length !== 2) throw new Error('Unexpected preview renderer')
@@ -48,20 +74,27 @@ export function previewTemplate(source: string, commit: string): string {
       !source.includes('id="gee-preview" role="note"><b>\'+label+\'</b>')) throw new Error('Unknown preview stack')
 
   const updated = source.includes(previewGuard)
-  const signature = source.includes(alphaRender) ? alphaRender : updated ? defaultRender : originalRender
-  const previous = source.match(/([0-9a-f]{8}) \| Preview for Testing/g) ?? []
+  const compact = source.includes('show_warning=False')
+  const previous = [...source.matchAll(/class="gee-divider">\| <\/span>([0-9a-f]{8}) /g)]
   if (previous.length !== Number(updated) || (updated && source.includes(originalGuard)) ||
-      (!updated && source.includes('gee-stage'))) throw new Error('Partial preview change')
+      (!updated && (compact || source.includes('gee-stage')))) throw new Error('Partial preview change')
 
-  let result = once(source, signature, signature === originalRender ? defaultRender : signature)
+  const alpha = source.includes('def render(path, nonce, label,') || source.includes(alphaRender)
+  const signature = alpha ? alphaRender : updated ? defaultRender : originalRender
+  const render = (alpha ? alphaRender : defaultRender).replace('):', ', *, show_warning=True):')
+  let result = once(source, compact ? render : signature, render)
+  result = once(result, compact ? notice : oldNotice, notice)
   result = once(result, updated ? previewGuard : originalGuard, previewGuard)
-  const priorStyles = source.includes('#gee-preview:has(.gee-stage)') ? styles : originalStyles
-  result = once(result, updated ? priorStyles : dot, styles)
+  const priorStyles = source.includes('#gee-preview:has(.gee-stage)') ? microscopeStyles : originalStyles
+  result = once(result, compact ? styles : updated ? priorStyles : dot, styles)
+  result = result.replace('Preserve the fictional details warning and the verified snapshot.',
+    'Keep the verified snapshot on both hosts and the fictional details warning only on the original host.')
   // The exported YAML can lose the middle dot. Preserve the original labels
   // with Unicode escapes so another export cannot turn them into "?".
   result = result.replace(/'Alpha [·?] Testing'/, "'Alpha \\u00b7 Testing'")
     .replace(/'Gamma [·?] Staging'/, "'Gamma \\u00b7 Staging'")
-  const before = updated ? banner.replace('COMMIT', previous[0]!.slice(0, 8)) : start
+  const priorBanner = compact ? banner : microscopeBanner
+  const before = updated ? priorBanner.replace('COMMIT', previous[0]![1]!) : start
   return once(result, before, banner.replace('COMMIT', commit.slice(0, 8)))
 }
 

@@ -21,17 +21,22 @@ const template = [
   "                  return reply(200, render(path, nonce), 'text/html')"
 ].join('\n')
 
-test('only the paired preprod host gets the microscope, small badge and renderer commit', () => {
+test('only the paired preprod host gets the test tube, stage and spaced commit without the sample notice', () => {
   for (const source of [template, alphaBanner(template)]) {
     const result = previewTemplate(source, sha)
     assert.ok(result.includes("if req.get('domainName', '').lower() not in (host, 'preprod-' + host):"))
     assert.ok(result.includes("if req.get('domainName', '').lower() == 'preprod-' + host:"))
-    assert.ok(result.includes('\\U0001f52c Preproduction <small class="gee-stage">({stage.upper()})</small>'))
-    assert.ok(result.includes('a3e48251 | Preview for Testing'))
-    assert.ok(result.includes('font:600 .84em'))
+    assert.ok(result.includes('\\U0001f9ea Preproduction <small class="gee-stage">{stage.upper()}</small>'))
+    assert.ok(result.includes('class="gee-divider">| </span>a3e48251 '))
+    assert.ok(result.includes('<span aria-hidden="true">|</span> Preview for Testing'))
+    assert.ok(result.includes('column-gap:1.15em'))
+    assert.ok(result.includes('font:700 .84em'))
     assert.ok(result.includes("label = 'Gamma \\u00b7 Staging'"))
     assert.equal(previewTemplate(source.replace('·', '?'), sha), result)
-    assert.ok(result.includes('Sample answers only. Use fictional details.'))
+    assert.ok(result.includes("Sample answers only. Use fictional details.</span>' if show_warning else ''"))
+    assert.ok(result.includes('*, show_warning=True):'))
+    assert.equal(result.split('show_warning=False').length, 2)
+    assert.ok(result.includes("return reply(200, render(path, nonce, heading, show_warning=False), 'text/html')"))
     assert.ok(result.indexOf('return reply(405)') < result.indexOf('Preview for Testing'))
     assert.ok(result.endsWith(source.split('              try:')[1]!))
     if (source !== template) assert.equal(alphaBanner(result), result)
@@ -40,14 +45,38 @@ test('only the paired preprod host gets the microscope, small badge and renderer
   }
 })
 
-test('applies yellow and orange only to the new hosts and upgrades the first banner', () => {
-  const result = previewTemplate(alphaBanner(template), sha)
-  assert.ok(result.includes('#gee-preview:has(.gee-stage){{color:#493016'))
-  assert.ok(result.includes('background:{"#fff5bd" if stage == "alpha" else "#ffb568"}}}'))
-  const previous = result.replace(/\n +#gee-preview:has\(\.gee-stage\)[^\n]*\n[^\n]*\n[^\n]*/, '')
-  assert.ok(!previous.includes('#fff5bd'))
-  assert.equal(previewTemplate(previous, sha), result)
-  assert.throws(() => previewTemplate(result.replace('#ffb568', '#123456'), sha))
+test('upgrades both microscope versions to the same darker badges as a fresh install', () => {
+  const oldStyles = [
+    '#gee-preview b:has(.gee-stage){{justify-content:center;flex-wrap:wrap;gap:2px 7px}}',
+    '#gee-preview b:has(.gee-stage)::before{{display:none}}',
+    '#gee-preview .gee-stage{{display:inline-block;vertical-align:middle;font:600 .84em/1.4 system-ui,sans-serif;',
+    '  letter-spacing:.04em;padding:0 .42em;border-radius:5px;border:1px solid {ink}32;background:{ink}08}}',
+    '#gee-preview .gee-build{{font-weight:500}}',
+    '@media(max-width:30em){{#gee-preview .gee-divider{{display:none}}}}',
+    '#gee-preview:has(.gee-stage){{color:#493016;border-color:#49301626;',
+    '  background:{"#fff5bd" if stage == "alpha" else "#ffb568"}}}',
+    '#gee-preview .gee-stage{{border-color:#49301638;background:#49301608}}'
+  ]
+  for (const source of [template, alphaBanner(template)]) {
+    const result = previewTemplate(source, sha)
+    assert.ok(result.includes('background:{"#fff5bd" if stage == "alpha" else "#ffb568"}}}'))
+    assert.ok(result.includes('background:{"#f5d760" if stage == "alpha" else "#ff8c37"}}}'))
+    for (const styles of [oldStyles.slice(0, 6), oldStyles]) {
+      const previous = source.replace('nonce):', 'nonce, label=label):')
+        .replace('!= host:', "not in (host, 'preprod-' + host):")
+        .replace('background:currentColor}}', ['background:currentColor}}', ...styles].join('\n              '))
+        .replace('try:', [
+          'try:',
+          "                  if req.get('domainName', '').lower() == 'preprod-' + host:",
+          '                      heading = (f\'<span>\\U0001f52c Preproduction <small class="gee-stage">({stage.upper()})</small></span> \'',
+          '                                 \'<span class="gee-build"><span class="gee-divider">| </span>6faec4c2 | Preview for Testing</span>\')',
+          "                      return reply(200, render(path, nonce, heading), 'text/html')"
+        ].join('\n'))
+      assert.equal(previewTemplate(previous, sha), result)
+    }
+    assert.throws(() => previewTemplate(result.replace('#ffb568', '#123456'), sha))
+    assert.throws(() => previewTemplate(result.replace('show_warning=False', 'show_warning=True'), sha))
+  }
 })
 
 test('rejects invalid commits, unknown renderers and partial edits', () => {
