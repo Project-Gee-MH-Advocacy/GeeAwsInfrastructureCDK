@@ -6,7 +6,7 @@ const originalRender = 'def render(path, nonce):'
 const defaultRender = 'def render(path, nonce, label=label):'
 const alphaRender = 'def render(path, nonce, label):'
 const dot = "#gee-preview b::before{{content:'';border-radius:50%;width:7px;height:7px;background:currentColor}}"
-const styles = [
+const originalStyles = [
   dot,
   '#gee-preview b:has(.gee-stage){{justify-content:center;flex-wrap:wrap;gap:2px 7px}}',
   '#gee-preview b:has(.gee-stage)::before{{display:none}}',
@@ -14,6 +14,15 @@ const styles = [
   '  letter-spacing:.04em;padding:0 .42em;border-radius:5px;border:1px solid {ink}32;background:{ink}08}}',
   '#gee-preview .gee-build{{font-weight:500}}',
   '@media(max-width:30em){{#gee-preview .gee-divider{{display:none}}}}'
+].join('\n              ')
+
+// Only the two new hosts render a stage badge. Their original counterparts
+// share the same function and keep their existing purple and green notices.
+const styles = [
+  originalStyles,
+  '#gee-preview:has(.gee-stage){{color:#493016;border-color:#49301626;',
+  '  background:{"#fff5bd" if stage == "alpha" else "#ffb568"}}}',
+  '#gee-preview .gee-stage{{border-color:#49301638;background:#49301608}}'
 ].join('\n              ')
 
 const start = '              try:'
@@ -46,7 +55,8 @@ export function previewTemplate(source: string, commit: string): string {
 
   let result = once(source, signature, signature === originalRender ? defaultRender : signature)
   result = once(result, updated ? previewGuard : originalGuard, previewGuard)
-  result = once(result, updated ? styles : dot, styles)
+  const priorStyles = source.includes('#gee-preview:has(.gee-stage)') ? styles : originalStyles
+  result = once(result, updated ? priorStyles : dot, styles)
   // The exported YAML can lose the middle dot. Preserve the original labels
   // with Unicode escapes so another export cannot turn them into "?".
   result = result.replace(/'Alpha [·?] Testing'/, "'Alpha \\u00b7 Testing'")

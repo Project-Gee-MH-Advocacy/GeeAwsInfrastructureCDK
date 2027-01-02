@@ -146,7 +146,8 @@ map to the corresponding HTTP API's `$default` stage. Use each new domain's own 
 target. Keep both certificate validation CNAMEs for renewal. Neither host accepts the other
 environment's requests. Only these new hosts show the 🔬 Preproduction banner with a small
 (ALPHA) or (GAMMA) badge, the first eight characters of the deployed infrastructure commit
-and “Preview for Testing”. The separate `x-gee-snapshot` header identifies the pinned HTML.
+and “Preview for Testing”. Alpha uses light yellow and Gamma uses orange. The original
+hosts keep their colors. The separate `x-gee-snapshot` header identifies the pinned HTML.
 Keep the original Alpha testing notice in place before applying this change to Alpha.
 
 Run `npm test` on a clean, reviewed checkout. For each preview stack, pass its original YAML

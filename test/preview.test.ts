@@ -40,6 +40,16 @@ test('only the paired preprod host gets the microscope, small badge and renderer
   }
 })
 
+test('applies yellow and orange only to the new hosts and upgrades the first banner', () => {
+  const result = previewTemplate(alphaBanner(template), sha)
+  assert.ok(result.includes('#gee-preview:has(.gee-stage){{color:#493016'))
+  assert.ok(result.includes('background:{"#fff5bd" if stage == "alpha" else "#ffb568"}}}'))
+  const previous = result.replace(/\n +#gee-preview:has\(\.gee-stage\)[^\n]*\n[^\n]*\n[^\n]*/, '')
+  assert.ok(!previous.includes('#fff5bd'))
+  assert.equal(previewTemplate(previous, sha), result)
+  assert.throws(() => previewTemplate(result.replace('#ffb568', '#123456'), sha))
+})
+
 test('rejects invalid commits, unknown renderers and partial edits', () => {
   for (const bad of ['', 'main', '3efa8726155f', 'a'.repeat(39) + '"', 'a'.repeat(64)]) {
     assert.throws(() => previewTemplate(template, bad), /commit/)
