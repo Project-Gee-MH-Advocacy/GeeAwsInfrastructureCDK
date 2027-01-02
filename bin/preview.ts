@@ -58,6 +58,15 @@ const compactBanner = [
 ].join('\n')
 const title = "'<title>['+stage.title()+'] '"
 const tab = "'<title>['+(stage.title() if show_warning else stage.upper())+'] '"
+// The snapshot assigns new titles for full pages and for panels. Its baseTitle
+// already contains the prefix, so leave the close-panel path alone.
+const pageTitles = [
+  tab + ', 1)',
+  '              if not show_warning:',
+  '                  for text in ("h.textContent.trim()", "title.textContent"):',
+  "                      html = html.replace('document.title=' + text,",
+  "                                          f\"document.title='[{stage.upper()}] ' + \" + text)"
+].join('\n')
 const styles = compactStyles.replace('@media(max-width:32em)', '@media(max-width:55em)')
   .replace('#gee-preview .gee-divider{{display:none}}',
     '#gee-preview .gee-build{{flex-direction:column}} #gee-preview .gee-divider{{display:none}}')
@@ -67,7 +76,7 @@ const banner = [
   '                      heading = (f\'<span class="gee-name">\\U0001f9ea Pre-production <small class="gee-stage">{stage.upper()}</small></span> \'',
   '                                 \'<span class="gee-build"><span aria-hidden="true" class="gee-divider">|</span> \'',
   '                                 \'<span>Deployed on: STAMP</span> <span aria-hidden="true" class="gee-divider">|</span> \'',
-  '                                 \'<span>Commit: COMMIT</span> <span aria-hidden="true" class="gee-divider">|</span> \'',
+  '                                 \'<span>Commit hash: COMMIT</span> <span aria-hidden="true" class="gee-divider">|</span> \'',
   '                                 \'<span>Preview for Testing</span></span>\')',
   "                      return reply(200, render(path, nonce, heading, show_warning=False), 'text/html')"
 ].join('\n')
@@ -104,7 +113,8 @@ export function previewTemplate(source: string, commit: string, deployedAt: stri
   const signature = alpha ? alphaRender : updated ? defaultRender : originalRender
   const render = (alpha ? alphaRender : defaultRender).replace('):', ', *, show_warning=True):')
   let result = once(source, compact ? render : signature, render)
-  result = once(result, dated ? tab : title, tab)
+  const priorTitle = source.includes('if not show_warning:') ? pageTitles : (dated ? tab : title) + ', 1)'
+  result = once(result, priorTitle, pageTitles)
   result = once(result, compact ? notice : oldNotice, notice)
   result = once(result, updated ? previewGuard : originalGuard, previewGuard)
   const priorStyles = source.includes('#gee-preview:has(.gee-stage)') ? microscopeStyles : originalStyles
@@ -115,7 +125,7 @@ export function previewTemplate(source: string, commit: string, deployedAt: stri
   // with Unicode escapes so another export cannot turn them into "?".
   result = result.replace(/'Alpha [·?] Testing'/, "'Alpha \\u00b7 Testing'")
     .replace(/'Gamma [·?] Staging'/, "'Gamma \\u00b7 Staging'")
-  const datedBanner = source.includes('<span>Commit hash:') ? banner.replace('Commit:', 'Commit hash:') : banner
+  const datedBanner = source.includes('<span>Commit:') ? banner.replace('Commit hash:', 'Commit:') : banner
   const priorBanner = dated ? datedBanner.replace('STAMP', dates[0]![1]!) : compact ? compactBanner : microscopeBanner
   const before = updated ? priorBanner.replace('COMMIT', previous[0]![1]!) : start
   return once(result, before, banner.replace('COMMIT', commit.slice(0, 8)).replace('STAMP', stamp))
