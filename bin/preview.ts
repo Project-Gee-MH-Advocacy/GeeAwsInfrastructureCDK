@@ -78,7 +78,7 @@ const datedStyles = compactStyles.replace('@media(max-width:32em)', '@media(max-
     '#gee-preview .gee-build{{flex-direction:column}} #gee-preview .gee-divider{{display:none}}')
 // Widen all six gaps together, easing back to the old spacing near the 55em breakpoint.
 const styles = datedStyles.replaceAll('1.15em', 'clamp(1.15em, 10vw - 4.5rem, 2em)')
-const banner = [
+const previousBanner = [
   start,
   "                  if req.get('domainName', '').lower() == 'preprod-' + host:",
   '                      heading = (f\'<span class="gee-name">\\U0001f9ea Pre-production <small class="gee-stage">{stage.upper()}</small></span> \'',
@@ -88,6 +88,9 @@ const banner = [
   '                                 \'<span>Preview for Testing</span></span>\')',
   "                      return reply(200, render(path, nonce, heading, show_warning=False), 'text/html')"
 ].join('\n')
+// Give the tube and the stage badge the same flex gap from the name.
+const tube = '<span aria-hidden="true">\\U0001f9ea</span>'
+const banner = previousBanner.replace('\\U0001f9ea', tube)
 const warning = "'<span>Sample answers only. Use fictional details.</span>"
 const oldNotice = warning + "</div>')"
 const notice = "+ (" + warning + "' if show_warning else '') + '</div>')"
@@ -153,7 +156,8 @@ export function previewTemplate(source: string, commit: string, deployedAt: stri
   result = result.replace(/'Alpha [·?] Testing'/, "'Alpha \\u00b7 Testing'")
     .replace(/'Gamma [·?] Staging'/, "'Gamma \\u00b7 Staging'")
   const priorLabel = source.match(/<span>(Commit(?: [Hh]ash)?:) /)?.[1]
-  const datedBanner = priorLabel ? banner.replace('Commit Hash:', priorLabel) : banner
+  const layout = source.includes(tube) ? banner : previousBanner
+  const datedBanner = priorLabel ? layout.replace('Commit Hash:', priorLabel) : layout
   const priorBanner = dated ? datedBanner.replace('STAMP', dates[0]![1]!) : compact ? compactBanner : microscopeBanner
   const before = updated ? priorBanner.replace('COMMIT', previous[0]![1]!) : start
   return once(result, before, banner.replace('COMMIT', commit.slice(0, 8)).replace('STAMP', stamp))
