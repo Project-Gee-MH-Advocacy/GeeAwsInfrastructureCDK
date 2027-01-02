@@ -144,18 +144,18 @@ together. Report errors using synthetic cases and the failing step only.
 The two regional names `preprod-alpha.projectgee.com` and `preprod-gamma.projectgee.com` each
 map to the corresponding HTTP API's `$default` stage. Use each new domain's own regional DNS
 target. Keep both certificate validation CNAMEs for renewal. Neither host accepts the other
-environment's requests. Only these new hosts show the 🔬 Preproduction banner with a small
-(ALPHA) or (GAMMA) badge, the first eight characters of the deployed infrastructure commit
-and “Preview for Testing”. Alpha uses light yellow and Gamma uses orange. The original
-hosts keep their colors. The separate `x-gee-snapshot` header identifies the pinned HTML.
+environment's requests. Only these new hosts show 🧪 Preproduction with an ALPHA or GAMMA
+badge, the first eight characters of the deployed infrastructure commit and “Preview for
+Testing”. The badges use darker shades of Alpha's yellow and Gamma's orange. The original
+hosts keep their colors and sample data notice. The `x-gee-snapshot` header identifies the pinned HTML.
 Keep the original Alpha testing notice in place before applying this change to Alpha.
 
 Run `npm test` on a clean, reviewed checkout. For each preview stack, pass its original YAML
 from `aws cloudformation get-template --template-stage Original --query TemplateBody --output json`
 to `node dist/bin/preview.js "$(git rev-parse HEAD)"` on standard input. Review the resulting
 YAML against that stack's original. Preserve all existing parameters. Only the Web function's
-code should change. Check Alpha before Gamma. Verify the matching banner, the existing sample
-data warning, the unchanged snapshot and rejection of other hosts. Restore the original template
+code and its design notes should change. Check Alpha before Gamma. Verify each banner,
+the unchanged snapshot and rejection of other hosts. Restore the original template
 with the same parameters to roll back.
 
 ### Single Preprod address
