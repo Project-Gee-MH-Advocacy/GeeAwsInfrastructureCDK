@@ -15,6 +15,7 @@ const template = [
   "              #gee-preview b::before{{content:'';border-radius:50%;width:7px;height:7px;background:currentColor}}",
   '              strip = (\'<div id="gee-preview" role="note"><b>\'+label+\'</b>\'',
   "                       '<span>Sample answers only. Use fictional details.</span></div>')",
+  "              headers = {'cache-control': 'no-store'}",
   "              if req.get('domainName', '').lower() != host:",
   '                  return reply(404)',
   "              if method not in ('GET','HEAD'):",
@@ -50,8 +51,8 @@ test('only the paired preprod host gets the test tube, stage and spaced commit w
     assert.ok(result.includes("if req.get('domainName', '').lower() == 'preprod-' + host:"))
     assert.ok(result.includes('\\U0001f9ea Pre-production <small class="gee-stage">{stage.upper()}</small>'))
     assert.ok(result.includes("'<title>['+(stage.title() if show_warning else stage.upper())+'] '"))
-    assert.match(result, /Deployed on: 2027-01-02 06:00 UTC[\s\S]*Commit hash: a3e48251[\s\S]*Preview for Testing/)
-    const oldBanner = result.replace('Commit hash: a3e48251', 'Commit: 1234abcd')
+    assert.match(result, /Deployed on: 2027-01-02 06:00 UTC[\s\S]*Commit: a3e48251[\s\S]*Preview for Testing/)
+    const oldBanner = result.replace('Commit: a3e48251', 'Commit hash: 1234abcd')
     assert.equal(previewTemplate(oldBanner, sha), result)
     assert.equal(render(result, sha, '2027-01-03T00:12Z'), result.replace('2027-01-02 06:00', '2027-01-03 00:12'))
     assert.ok(result.includes('font:700 .84em'))
@@ -69,6 +70,14 @@ test('only the paired preprod host gets the test tube, stage and spaced commit w
   }
 })
 
+test('requires no-store for fresh menu navigation on first install and upgrade', () => {
+  for (const source of [template, previewTemplate(template, sha)]) {
+    assert.ok(previewTemplate(source, sha).includes("'cache-control': 'no-store'"))
+    assert.throws(() => previewTemplate(source.replace('no-store', 'max-age=600'), sha), /uncached/)
+    assert.throws(() => previewTemplate(source.replace('cache-control', 'other'), sha), /uncached/)
+  }
+})
+
 test('keep the stage on page and panel titles, without doubling the restored title', () => {
   const result = previewTemplate(template, sha)
   assert.match(result, /if not show_warning:\n +for text in \("h.textContent.trim\(\)", "title.textContent"\):/)
@@ -77,7 +86,7 @@ test('keep the stage on page and panel titles, without doubling the restored tit
   const earlier = result.replace(/\n +if not show_warning:\n[^\n]+\n[^\n]+\n[^\n]+/, '')
   assert.notEqual(earlier, result)
   assert.equal(previewTemplate(earlier, sha), result)
-  assert.equal(previewTemplate(earlier.replace('Commit hash:', 'Commit:'), sha), result)
+  assert.equal(previewTemplate(earlier.replace('Commit:', 'Commit hash:'), sha), result)
   assert.throws(() => previewTemplate(result.replace('h.textContent.trim()', 'baseTitle'), sha))
 })
 

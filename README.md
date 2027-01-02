@@ -147,10 +147,12 @@ target. Keep both certificate validation CNAMEs for renewal. Neither host accept
 environment's requests. Only these new hosts start tab titles with [ALPHA] or [GAMMA],
 including when page scripts change the title as a panel opens or closes.
 Their 🧪 Pre-production banner shows the stage badge, “Deployed on” with the UTC release
-time, “Commit hash” with the first eight characters of the renderer commit, and “Preview for
+time, “Commit” with the first eight characters of the renderer commit, and “Preview for
 Testing”. The badges use darker shades of Alpha's yellow and Gamma's orange. The original
 hosts keep their colors and sample data notice. The `x-gee-snapshot` header identifies the pinned HTML.
 The renderer removes the retired Alpha heading and restores the default stage label.
+Menu links load fresh documents, even when selecting the current page. The preview
+template requires `Cache-Control: no-store` on responses. The snapshot stays pinned until release.
 
 Run `npm test` on a clean, reviewed checkout. For each preview stack, pass its original YAML
 from `aws cloudformation get-template --template-stage Original --query TemplateBody --output json`
