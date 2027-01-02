@@ -1,7 +1,9 @@
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
 import { alphaBanner } from '../bin/alpha-banner'
-import { previewTemplate } from '../bin/preview'
+import { previewTemplate as render } from '../bin/preview'
+
+const previewTemplate = (source: string, commit: string) => render(source, commit, '2027-01-02T06:00Z')
 
 const sha = 'a3e48251'.repeat(5)
 const template = [
@@ -10,6 +12,7 @@ const template = [
   "          host = stage + '.projectgee.com'",
   "          label = 'Gamma · Staging'",
   '          def render(path, nonce):',
+  "              html = html.replace('<title>', '<title>['+stage.title()+'] ', 1)",
   "              #gee-preview b::before{{content:'';border-radius:50%;width:7px;height:7px;background:currentColor}}",
   '              strip = (\'<div id="gee-preview" role="note"><b>\'+label+\'</b>\'',
   "                       '<span>Sample answers only. Use fictional details.</span></div>')",
@@ -26,9 +29,10 @@ test('only the paired preprod host gets the test tube, stage and spaced commit w
     const result = previewTemplate(source, sha)
     assert.ok(result.includes("if req.get('domainName', '').lower() not in (host, 'preprod-' + host):"))
     assert.ok(result.includes("if req.get('domainName', '').lower() == 'preprod-' + host:"))
-    assert.ok(result.includes('\\U0001f9ea Preproduction <small class="gee-stage">{stage.upper()}</small>'))
-    assert.ok(result.includes('class="gee-divider">| </span>a3e48251 '))
-    assert.ok(result.includes('<span aria-hidden="true">|</span> Preview for Testing'))
+    assert.ok(result.includes('\\U0001f9ea Pre-production <small class="gee-stage">{stage.upper()}</small>'))
+    assert.ok(result.includes("'<title>['+(stage.title() if show_warning else stage.upper())+'] '"))
+    assert.match(result, /Deployed on: 2027-01-02 06:00 UTC[\s\S]*Commit hash: a3e48251[\s\S]*Preview for Testing/)
+    assert.equal(render(result, sha, '2027-01-03T00:12Z'), result.replace('2027-01-02 06:00', '2027-01-03 00:12'))
     assert.ok(result.includes('column-gap:1.15em'))
     assert.ok(result.includes('font:700 .84em'))
     assert.ok(result.includes("label = 'Gamma \\u00b7 Staging'"))
@@ -80,10 +84,15 @@ test('upgrades both microscope versions to the same darker badges as a fresh ins
 })
 
 test('rejects invalid commits, unknown renderers and partial edits', () => {
+  for (const bad of ['', '2027-02-29T12:30Z', '2027-01-02T06:00', '2027-01-02T06:00Z<script>']) {
+    assert.throws(() => render(template, sha, bad))
+  }
   for (const bad of ['', 'main', '3efa8726155f', 'a'.repeat(39) + '"', 'a'.repeat(64)]) {
     assert.throws(() => previewTemplate(template, bad), /commit/)
   }
   for (const bad of [
+    template.replace('stage.title()', 'other.title()'),
+    previewTemplate(template, sha).replace('Deployed on:', 'Date:'),
     template.replace('stage +', 'other +'), template.replace('!= host:', '!= other:'),
     template.replace('b::before', 'b::after'), template.replace('def render', 'def page'),
     template + '\n' + template, template + '\n              try:',

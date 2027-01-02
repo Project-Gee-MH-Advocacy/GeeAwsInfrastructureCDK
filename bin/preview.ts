@@ -33,7 +33,7 @@ const microscopeBanner = [
   "                      return reply(200, render(path, nonce, heading), 'text/html')"
 ].join('\n')
 
-const styles = [
+const compactStyles = [
   dot,
   '#gee-preview:has(.gee-stage){{color:#493016;border-color:#49301626;padding-block:8px;',
   '  background:{"#fff5bd" if stage == "alpha" else "#ffb568"}}}',
@@ -48,12 +48,27 @@ const styles = [
   '  #gee-preview .gee-divider{{display:none}}}}'
 ].join('\n              ')
 
-const banner = [
+const compactBanner = [
   start,
   "                  if req.get('domainName', '').lower() == 'preprod-' + host:",
   '                      heading = (f\'<span class="gee-name">\\U0001f9ea Preproduction <small class="gee-stage">{stage.upper()}</small></span> \'',
   '                                 \'<span class="gee-build"><span aria-hidden="true" class="gee-divider">| </span>COMMIT \'',
   '                                 \'<span aria-hidden="true">|</span> Preview for Testing</span>\')',
+  "                      return reply(200, render(path, nonce, heading, show_warning=False), 'text/html')"
+].join('\n')
+const title = "'<title>['+stage.title()+'] '"
+const tab = "'<title>['+(stage.title() if show_warning else stage.upper())+'] '"
+const styles = compactStyles.replace('@media(max-width:32em)', '@media(max-width:55em)')
+  .replace('#gee-preview .gee-divider{{display:none}}',
+    '#gee-preview .gee-build{{flex-direction:column}} #gee-preview .gee-divider{{display:none}}')
+const banner = [
+  start,
+  "                  if req.get('domainName', '').lower() == 'preprod-' + host:",
+  '                      heading = (f\'<span class="gee-name">\\U0001f9ea Pre-production <small class="gee-stage">{stage.upper()}</small></span> \'',
+  '                                 \'<span class="gee-build"><span aria-hidden="true" class="gee-divider">|</span> \'',
+  '                                 \'<span>Deployed on: STAMP</span> <span aria-hidden="true" class="gee-divider">|</span> \'',
+  '                                 \'<span>Commit hash: COMMIT</span> <span aria-hidden="true" class="gee-divider">|</span> \'',
+  '                                 \'<span>Preview for Testing</span></span>\')',
   "                      return reply(200, render(path, nonce, heading, show_warning=False), 'text/html')"
 ].join('\n')
 const warning = "'<span>Sample answers only. Use fictional details.</span>"
@@ -67,15 +82,21 @@ function once(source: string, before: string, after: string): string {
 
 // The original Alpha notice can already supply a request-specific label.
 // Keep it and the original Gamma label separate from the two new hosts.
-export function previewTemplate(source: string, commit: string): string {
+export function previewTemplate(source: string, commit: string, deployedAt: string): string {
   if (!/^[a-f0-9]{40}$/.test(commit)) throw new Error('Expected a full Git commit')
+  if (!/^\d{4}-\d\d-\d\dT\d\d:\d\dZ$/.test(deployedAt) ||
+      new Date(deployedAt).toISOString().slice(0, 16) + 'Z' !== deployedAt) throw new Error('Expected a UTC deployment time')
+  const stamp = deployedAt.slice(0, 16).replace('T', ' ') + ' UTC'
   if (!source.includes("host = stage + '.projectgee.com'") ||
       !source.includes('EDITION: !Ref Edition') || !source.includes('AllowedValues: [alpha, gamma]') ||
       !source.includes('id="gee-preview" role="note"><b>\'+label+\'</b>')) throw new Error('Unknown preview stack')
 
   const updated = source.includes(previewGuard)
   const compact = source.includes('show_warning=False')
-  const previous = [...source.matchAll(/class="gee-divider">\| <\/span>([0-9a-f]{8}) /g)]
+  const dated = source.includes(tab)
+  const dates = [...source.matchAll(/Deployed on: (\d{4}-\d\d-\d\d \d\d:\d\d UTC)/g)]
+  if (dates.length !== Number(dated) || (dated && !compact)) throw new Error('Partial deployment details')
+  const previous = [...source.matchAll(/(?:class="gee-divider">\| <\/span>|Commit hash: )([0-9a-f]{8})(?= |<\/span>)/g)]
   if (previous.length !== Number(updated) || (updated && source.includes(originalGuard)) ||
       (!updated && (compact || source.includes('gee-stage')))) throw new Error('Partial preview change')
 
@@ -83,23 +104,24 @@ export function previewTemplate(source: string, commit: string): string {
   const signature = alpha ? alphaRender : updated ? defaultRender : originalRender
   const render = (alpha ? alphaRender : defaultRender).replace('):', ', *, show_warning=True):')
   let result = once(source, compact ? render : signature, render)
+  result = once(result, dated ? tab : title, tab)
   result = once(result, compact ? notice : oldNotice, notice)
   result = once(result, updated ? previewGuard : originalGuard, previewGuard)
   const priorStyles = source.includes('#gee-preview:has(.gee-stage)') ? microscopeStyles : originalStyles
-  result = once(result, compact ? styles : updated ? priorStyles : dot, styles)
+  result = once(result, dated ? styles : compact ? compactStyles : updated ? priorStyles : dot, styles)
   result = result.replace('Preserve the fictional details warning and the verified snapshot.',
     'Keep the verified snapshot on both hosts and the fictional details warning only on the original host.')
   // The exported YAML can lose the middle dot. Preserve the original labels
   // with Unicode escapes so another export cannot turn them into "?".
   result = result.replace(/'Alpha [·?] Testing'/, "'Alpha \\u00b7 Testing'")
     .replace(/'Gamma [·?] Staging'/, "'Gamma \\u00b7 Staging'")
-  const priorBanner = compact ? banner : microscopeBanner
+  const priorBanner = dated ? banner.replace('STAMP', dates[0]![1]!) : compact ? compactBanner : microscopeBanner
   const before = updated ? priorBanner.replace('COMMIT', previous[0]![1]!) : start
-  return once(result, before, banner.replace('COMMIT', commit.slice(0, 8)))
+  return once(result, before, banner.replace('COMMIT', commit.slice(0, 8)).replace('STAMP', stamp))
 }
 
 if (require.main === module) {
   const template: unknown = JSON.parse(readFileSync(0, 'utf8'))
   if (typeof template !== 'string') throw new Error('Expected the original CloudFormation YAML as a JSON string')
-  process.stdout.write(previewTemplate(template, process.argv[2] ?? ''))
+  process.stdout.write(previewTemplate(template, process.argv[2] ?? '', process.argv[3] ?? ''))
 }
