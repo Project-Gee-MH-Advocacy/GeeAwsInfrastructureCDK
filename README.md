@@ -8,7 +8,7 @@ It has no website endpoint, live model call or patient data store.
 
 [Deployment path](#1-deployment-path) · [Verify locally](#2-verify-locally) ·
 [Deploy to DEV](#3-deploy-to-dev) · [Recover a failed change](#4-recover-a-failed-change) ·
-[Preprod](#5-preprod)
+[Preprod](#5-preprod) · [Release access](#6-release-access)
 
 > **Local verification** · After [installing dependencies](#2-verify-locally), run `npm test` and `sh scripts/test-dev.sh`. Neither command deploys.
 >
@@ -174,3 +174,67 @@ aws cloudformation validate-template --region ca-central-1 --template-body file:
 6. Check HTTPS, the Gamma banner, `x-gee-environment: preprod`, matching snapshot IDs, no-store,
    noindex and blocked POSTs. If a check fails, withdraw only the new traffic CNAME and verify
    that it stops resolving before removing a target. Preserve the validation record and all other hosts.
+
+## 6. Release access
+
+The separate [access stack](lib/access-stack.ts) in Canada Central defines two IAM users and
+two roles. Each role trusts one user, requires MFA and limits sessions to one hour.
+Keep real names, account details, resource mappings and cloud assemblies out of Git.
+Never supply passwords, MFA seeds or access keys to the [CDK app](bin/access.ts).
+
+| Mode | Resources | Access |
+| --- | --- | --- |
+| `users` | Two retained users | Import only |
+| `roles` | Users and roles | Private stages |
+| `release` | Same resources | One named change set |
+
+The developer can switch to `project-gee-stage-viewer` to inspect the two private stage stacks.
+The operator can switch to `project-gee-release` for temporary CLI access and those same checks.
+The operator can also read and create four release files per private Alpha and Gamma package.
+Writes require AES256 and a create-only precondition. The key patterns check segment lengths.
+The packager must still check hexadecimal values and compare the bytes.
+Neither role can grant access, create change sets, pass service roles or edit a live bucket.
+
+### Check the import
+
+After section 2, run this offline example with fictional values. The [tests](test/access.test.ts)
+also cover both role configurations.
+
+```bash
+GEE_ACCESS_ACCOUNT=111111111111 GEE_DEVELOPER_USER=sample-developer GEE_RELEASE_USER=sample-operator \
+  GEE_ACCESS_MODE=users node_modules/.bin/cdk synth project-gee-access --app 'node dist/bin/access.js' \
+  --strict --no-lookups --no-version-reporting --no-path-metadata --json
+```
+
+1. Use an authorised non-root administrator. Check the account and region. Rotate exposed
+   passwords, revoke old sessions and verify each MFA device. Check keys, groups, permissions
+   boundaries, policies and stack ownership. The developer keeps IAMUserChangePassword.
+   The operator has no attached policies. Both users have path `/`. Stop on any mismatch.
+2. Set the three identity inputs to verified values and keep that mapping fixed. Repeat
+   synthesis in `users` mode. Expect exactly two retained users. Use
+   [CDK import](https://docs.aws.amazon.com/cdk/v2/guide/ref-cli-cmd-import.html) with the reviewed
+   assembly and `--no-execute`. Map DeveloperUser and ReleaseUser by UserName. Approve only two
+   imports. Stop on creation, replacement or deletion. Verify termination protection, drift
+   and an empty diff after import.
+3. Set `GEE_ACCESS_MODE=roles`. Repeat synthesis and review the CDK diff. Expect only two new
+   roles. Validate resolved policies with IAM Access Analyzer and review managed policy versions.
+   Check both logins, MFA and denial of each other's role after deployment.
+
+### Limit production access
+
+Keep `roles` mode until the same package passes Alpha and Gamma, alerts reach the operator,
+and the approved page and recovery objects are in the versioned production bucket.
+An independent reviewer prepares the change set with a separately approved, limited
+CloudFormation execution role. Stop if that role is missing. A service role affects
+[future stack operations](https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/using-iam-servicerole.html).
+
+Use `GEE_ACCESS_MODE=release` with the full `GEE_WEB_STACK_ID` of `project-gee-com-web` and the
+reviewed lowercase page digest in `GEE_PAGE_SHA256`. Added grants inspect that stack and describe
+or execute `gee-page-<digest>`. Names can be reused. Verify the exact change set ID, role, object
+bytes, PageKey and current stack state. Require only the reader replacement and handler update.
+Stop on any competing release. Check both hosts, both readers and two scheduled health checks.
+
+Clear both production inputs and review a return to `roles` to withdraw promotion access.
+For recovery, repeat the checks with the safe fallback page and its own digest.
+To retire the roles, revoke sessions and review a return to `users`. Retain both users.
+This stack leaves GitHub trust, deployment workflows and the public website unchanged.
