@@ -117,7 +117,7 @@ export function previewTemplate(source: string, commit: string, deployedAt: stri
   if (!/^[a-f0-9]{40}$/.test(commit)) throw new Error('Expected a full Git commit')
   if (!/^\d{4}-\d\d-\d\dT\d\d:\d\dZ$/.test(deployedAt) ||
       new Date(deployedAt).toISOString().slice(0, 16) + 'Z' !== deployedAt) throw new Error('Expected a UTC deployment time')
-  const stamp = deployedAt.slice(0, 16).replace('T', ' ') + ' UTC'
+  const stamp = deployedAt.replace('T', ' ')
   if (!source.includes("host = stage + '.projectgee.com'") ||
       !source.includes('EDITION: !Ref Edition') || !source.includes('AllowedValues: [alpha, gamma]') ||
       !source.includes('id="gee-preview" role="note"><b>\'+label+\'</b>')) throw new Error('Unknown preview stack')
@@ -128,7 +128,7 @@ export function previewTemplate(source: string, commit: string, deployedAt: stri
   const compact = source.includes('show_warning=False')
   const initials = source.includes(pageTitles)
   const dated = initials || source.includes(tab)
-  const dates = [...source.matchAll(/Deployed on: (\d{4}-\d\d-\d\d \d\d:\d\d UTC)/g)]
+  const dates = [...source.matchAll(/Deployed on: (\d{4}-\d\d-\d\d \d\d:\d\d(?:Z| UTC))/g)]
   if (dates.length !== Number(dated) || (dated && !compact)) throw new Error('Partial deployment details')
   const previous = [...source.matchAll(/(?:class="gee-divider">\| <\/span>|Commit(?: [Hh]ash)?: )([0-9a-f]{8})(?= |<\/span>)/g)]
   if (previous.length !== Number(updated) || (updated && source.includes(originalGuard)) ||
