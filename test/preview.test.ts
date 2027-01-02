@@ -50,7 +50,7 @@ test('only the paired preprod host gets the test tube, stage and spaced commit w
     assert.ok(result.includes("if req.get('domainName', '').lower() not in (host, 'preprod-' + host):"))
     assert.ok(result.includes("if req.get('domainName', '').lower() == 'preprod-' + host:"))
     assert.ok(result.includes('\\U0001f9ea Pre-production <small class="gee-stage">{stage.upper()}</small>'))
-    assert.ok(result.includes("'<title>['+(stage.title() if show_warning else stage.upper())+'] '"))
+    assert.ok(result.includes("'<title>['+(stage.title() if show_warning else stage[0].upper())+'] '"))
     assert.match(result, /Deployed on: 2027-01-02 06:00 UTC[\s\S]*Commit: a3e48251[\s\S]*Preview for Testing/)
     const oldBanner = result.replace('Commit: a3e48251', 'Commit hash: 1234abcd')
     assert.equal(previewTemplate(oldBanner, sha), result)
@@ -78,13 +78,18 @@ test('requires no-store for fresh menu navigation on first install and upgrade',
   }
 })
 
-test('keep the stage on page and panel titles, without doubling the restored title', () => {
+test('use the stage initial on page and panel titles without doubling the restored title', () => {
   const result = previewTemplate(template, sha)
   assert.match(result, /if not show_warning:\n +for text in \("h.textContent.trim\(\)", "title.textContent"\):/)
-  assert.ok(result.includes("document.title='[{stage.upper()}] ' + "))
+  assert.ok(result.includes("document.title='[{stage[0].upper()}] ' + "))
   assert.equal(result.match(/document\.title=/g)?.length, 2)
-  const earlier = result.replace(/\n +if not show_warning:\n[^\n]+\n[^\n]+\n[^\n]+/, '')
-  assert.notEqual(earlier, result)
+  assert.equal(result.match(/stage\[0\]\.upper\(\)/g)?.length, 2)
+  const fullNames = result.replaceAll('stage[0].upper()', 'stage.upper()')
+  assert.equal(previewTemplate(fullNames, sha), result)
+  assert.equal(previewTemplate(fullNames.replace('Commit:', 'Commit hash:'), sha), result)
+  assert.throws(() => previewTemplate(result.replace('stage[0].upper()', 'stage.upper()'), sha))
+  const earlier = fullNames.replace(/\n +if not show_warning:\n[^\n]+\n[^\n]+\n[^\n]+/, '')
+  assert.notEqual(earlier, fullNames)
   assert.equal(previewTemplate(earlier, sha), result)
   assert.equal(previewTemplate(earlier.replace('Commit:', 'Commit hash:'), sha), result)
   assert.throws(() => previewTemplate(result.replace('h.textContent.trim()', 'baseTitle'), sha))

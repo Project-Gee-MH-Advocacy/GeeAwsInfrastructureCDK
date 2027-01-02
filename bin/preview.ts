@@ -64,13 +64,15 @@ const title = "'<title>['+stage.title()+'] '"
 const tab = "'<title>['+(stage.title() if show_warning else stage.upper())+'] '"
 // The snapshot assigns new titles for full pages and for panels. Its baseTitle
 // already contains the prefix, so leave the close-panel path alone.
-const pageTitles = [
+const fullPageTitles = [
   tab + ', 1)',
   '              if not show_warning:',
   '                  for text in ("h.textContent.trim()", "title.textContent"):',
   "                      html = html.replace('document.title=' + text,",
   "                                          f\"document.title='[{stage.upper()}] ' + \" + text)"
 ].join('\n')
+// Only the two title assignments change. Keep the full stage on the banner.
+const pageTitles = fullPageTitles.replaceAll('stage.upper()', 'stage[0].upper()')
 const datedStyles = compactStyles.replace('@media(max-width:32em)', '@media(max-width:55em)')
   .replace('#gee-preview .gee-divider{{display:none}}',
     '#gee-preview .gee-build{{flex-direction:column}} #gee-preview .gee-divider{{display:none}}')
@@ -124,7 +126,8 @@ export function previewTemplate(source: string, commit: string, deployedAt: stri
   if (!source.includes("'cache-control': 'no-store'")) throw new Error('Expected uncached preview responses')
   const updated = source.includes(previewGuard)
   const compact = source.includes('show_warning=False')
-  const dated = source.includes(tab)
+  const initials = source.includes(pageTitles)
+  const dated = initials || source.includes(tab)
   const dates = [...source.matchAll(/Deployed on: (\d{4}-\d\d-\d\d \d\d:\d\d UTC)/g)]
   if (dates.length !== Number(dated) || (dated && !compact)) throw new Error('Partial deployment details')
   const previous = [...source.matchAll(/(?:class="gee-divider">\| <\/span>|Commit(?: hash)?: )([0-9a-f]{8})(?= |<\/span>)/g)]
@@ -134,7 +137,9 @@ export function previewTemplate(source: string, commit: string, deployedAt: stri
   const signature = updated ? defaultRender : originalRender
   const render = defaultRender.replace('):', ', *, show_warning=True):')
   let result = once(restoreStageLabel(source), compact ? render : signature, render)
-  const priorTitle = source.includes('if not show_warning:') ? pageTitles : (dated ? tab : title) + ', 1)'
+  const priorTitle = source.includes('if not show_warning:')
+    ? (initials ? pageTitles : fullPageTitles)
+    : (dated ? tab : title) + ', 1)'
   result = once(result, priorTitle, pageTitles)
   result = once(result, compact ? notice : oldNotice, notice)
   result = once(result, updated ? previewGuard : originalGuard, previewGuard)
