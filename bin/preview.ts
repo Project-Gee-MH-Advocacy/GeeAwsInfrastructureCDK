@@ -84,7 +84,7 @@ const banner = [
   '                      heading = (f\'<span class="gee-name">\\U0001f9ea Pre-production <small class="gee-stage">{stage.upper()}</small></span> \'',
   '                                 \'<span class="gee-build"><span aria-hidden="true" class="gee-divider">|</span> \'',
   '                                 \'<span>Deployed on: STAMP</span> <span aria-hidden="true" class="gee-divider">|</span> \'',
-  '                                 \'<span>Commit: COMMIT</span> <span aria-hidden="true" class="gee-divider">|</span> \'',
+  '                                 \'<span>Commit Hash: COMMIT</span> <span aria-hidden="true" class="gee-divider">|</span> \'',
   '                                 \'<span>Preview for Testing</span></span>\')',
   "                      return reply(200, render(path, nonce, heading, show_warning=False), 'text/html')"
 ].join('\n')
@@ -130,7 +130,7 @@ export function previewTemplate(source: string, commit: string, deployedAt: stri
   const dated = initials || source.includes(tab)
   const dates = [...source.matchAll(/Deployed on: (\d{4}-\d\d-\d\d \d\d:\d\d UTC)/g)]
   if (dates.length !== Number(dated) || (dated && !compact)) throw new Error('Partial deployment details')
-  const previous = [...source.matchAll(/(?:class="gee-divider">\| <\/span>|Commit(?: hash)?: )([0-9a-f]{8})(?= |<\/span>)/g)]
+  const previous = [...source.matchAll(/(?:class="gee-divider">\| <\/span>|Commit(?: [Hh]ash)?: )([0-9a-f]{8})(?= |<\/span>)/g)]
   if (previous.length !== Number(updated) || (updated && source.includes(originalGuard)) ||
       (!updated && (compact || source.includes('gee-stage')))) throw new Error('Partial preview change')
 
@@ -152,7 +152,8 @@ export function previewTemplate(source: string, commit: string, deployedAt: stri
   // with Unicode escapes so another export cannot turn them into "?".
   result = result.replace(/'Alpha [·?] Testing'/, "'Alpha \\u00b7 Testing'")
     .replace(/'Gamma [·?] Staging'/, "'Gamma \\u00b7 Staging'")
-  const datedBanner = source.includes('<span>Commit hash:') ? banner.replace('Commit:', 'Commit hash:') : banner
+  const priorLabel = source.match(/<span>(Commit(?: [Hh]ash)?:) /)?.[1]
+  const datedBanner = priorLabel ? banner.replace('Commit Hash:', priorLabel) : banner
   const priorBanner = dated ? datedBanner.replace('STAMP', dates[0]![1]!) : compact ? compactBanner : microscopeBanner
   const before = updated ? priorBanner.replace('COMMIT', previous[0]![1]!) : start
   return once(result, before, banner.replace('COMMIT', commit.slice(0, 8)).replace('STAMP', stamp))
