@@ -178,7 +178,12 @@ aws cloudformation validate-template --region ca-central-1 --template-body file:
 ## 6. Release access
 
 The separate [access stack](lib/access-stack.ts) in Canada Central defines two IAM users and
-two roles. Each role trusts one user, requires MFA and limits sessions to one hour.
+two roles. Each role trusts one user and limits sessions to one hour. The role trusts
+do not require MFA. They require HTTPS and temporary credentials issued strictly after
+the administrator's cutoff. Direct requests signed with long-term keys lack
+[`aws:TokenIssueTime`](https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_condition-keys.html#condition-keys-tokenissuetime).
+Anyone who knows a current password could start a new session. Protect the password.
+Account and organisation sign-in rules still apply.
 Keep real names, account details, resource mappings and cloud assemblies out of Git.
 Never supply passwords, MFA seeds or access keys to the [CDK app](bin/access.ts).
 
@@ -206,19 +211,27 @@ GEE_ACCESS_ACCOUNT=111111111111 GEE_DEVELOPER_USER=sample-developer GEE_RELEASE_
   --strict --no-lookups --no-version-reporting --no-path-metadata --json
 ```
 
-1. Use an authorised non-root administrator. Check the account and region. Rotate exposed
-   passwords, revoke old sessions and verify each MFA device. Check keys, groups, permissions
-   boundaries, policies and stack ownership. The developer keeps IAMUserChangePassword.
-   The operator has no attached policies. Both users have path `/`. Stop on any mismatch.
+1. Use an authorised non-root administrator. Check the account and region.
+   [Reset exposed passwords and revoke active console sessions](https://docs.aws.amazon.com/IAM/latest/UserGuide/id_credentials_passwords_admin-change-user.html).
+   Record a UTC time after both resets and revocations. Verify keys, groups, permissions
+   boundaries, policies and stack ownership. Preserve the deny policies AWS adds for revocation.
+   The developer keeps IAMUserChangePassword. The operator has no attached managed policies.
+   Both users have path `/`. Stop on any unexpected access.
 2. Set the three identity inputs to verified values and keep that mapping fixed. Repeat
    synthesis in `users` mode. Expect exactly two retained users. Use
    [CDK import](https://docs.aws.amazon.com/cdk/v2/guide/ref-cli-cmd-import.html) with the reviewed
    assembly and `--no-execute`. Map DeveloperUser and ReleaseUser by UserName. Approve only two
    imports. Stop on creation, replacement or deletion. Verify termination protection, drift
    and an empty diff after import.
-3. Set `GEE_ACCESS_MODE=roles`. Repeat synthesis and review the CDK diff. Expect only two new
-   roles. Validate resolved policies with IAM Access Analyzer and review managed policy versions.
-   Check both logins, MFA and denial of each other's role after deployment.
+3. Set `GEE_ACCESS_MODE=roles` and set `GEE_SESSIONS_AFTER` to the recorded UTC time
+   (`YYYY-MM-DDTHH:mm:ssZ`). Keep this value for the release. CDK checks the format.
+   The administrator must verify the resets and the timestamp. Repeat synthesis and review
+   the CDK diff. Expect only two new roles. Validate resolved policies with IAM Access Analyzer
+   and review managed policy versions.
+4. Sign in again after the cutoff. Verify each user can switch only to their own role.
+   Check that earlier sessions are denied. Moving the cutoff forward blocks new switches
+   from older sessions. [Revoke existing role sessions](https://docs.aws.amazon.com/IAM/latest/UserGuide/id_credentials_temp_control-access_disable-perms.html)
+   separately if needed.
 
 ### Limit production access
 
@@ -236,5 +249,6 @@ Stop on any competing release. Check both hosts, both readers and two scheduled 
 
 Clear both production inputs and review a return to `roles` to withdraw promotion access.
 For recovery, repeat the checks with the safe fallback page and its own digest.
-To retire the roles, revoke sessions and review a return to `users`. Retain both users.
+To retire the roles, revoke sessions, clear `GEE_SESSIONS_AFTER` and review a return
+to `users`. Retain both users.
 This stack leaves GitHub trust, deployment workflows and the public website unchanged.

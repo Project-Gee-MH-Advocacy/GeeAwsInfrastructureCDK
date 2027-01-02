@@ -10,12 +10,13 @@ interface AccessInputs {
   readonly developerUser: string
   readonly releaseUser: string
   readonly mode: string
+  readonly sessionsAfter: string
   readonly webStackId: string
   readonly pageDigest: string
 }
 
 function validate(input: AccessInputs) {
-  const { account, developerUser, releaseUser, mode, webStackId, pageDigest } = input
+  const { account, developerUser, releaseUser, mode, sessionsAfter, webStackId, pageDigest } = input
   if (!/^\d{12}$/.test(account)) throw new Error('Expected a 12-digit account')
   const names = [developerUser, releaseUser]
   if (names.some(name => !/^[\w+=,.@-]{1,64}$/.test(name)) ||
@@ -31,6 +32,16 @@ function validate(input: AccessInputs) {
     }
   } else if (!['users', 'roles'].includes(mode) || webStackId || pageDigest) {
     throw new Error('Choose users, roles or release. Only release accepts a production target')
+  }
+  if (mode === 'users') {
+    if (sessionsAfter) throw new Error('Import users without a session cutoff')
+    return
+  }
+  // Fail closed on missing dates, local time and normalized dates such as February 30.
+  if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/.test(sessionsAfter) ||
+      !Number.isFinite(Date.parse(sessionsAfter)) ||
+      new Date(sessionsAfter).toISOString() !== sessionsAfter.replace('Z', '.000Z')) {
+    throw new Error('Expected a UTC session cutoff in YYYY-MM-DDTHH:mm:ssZ format')
   }
 }
 
@@ -55,7 +66,11 @@ export class AccessStack extends Stack {
       Version: version,
       Statement: [{
         Effect: 'Allow', Action: 'sts:AssumeRole', Principal: { AWS: user.attrArn },
-        Condition: { Bool: { 'aws:MultiFactorAuthPresent': 'true' } }
+        // A direct request with a long-lived key has no TokenIssueTime.
+        Condition: {
+          Bool: { 'aws:SecureTransport': 'true' },
+          DateGreaterThan: { 'aws:TokenIssueTime': input.sessionsAfter }
+        }
       }]
     })
     const inspect = {
