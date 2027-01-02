@@ -51,7 +51,9 @@ test('only the paired preprod host gets the test tube, stage and spaced commit w
     assert.ok(result.includes("if req.get('domainName', '').lower() == 'preprod-' + host:"))
     assert.ok(result.includes('\\U0001f9ea Pre-production <small class="gee-stage">{stage.upper()}</small>'))
     assert.ok(result.includes("'<title>['+(stage.title() if show_warning else stage[0].upper())+'] '"))
-    assert.match(result, /Deployed on: 2027-01-02 06:00 UTC[\s\S]*Commit Hash: a3e48251[\s\S]*Preview for Testing/)
+    assert.match(result, /Deployed on: 2027-01-02 06:00Z[\s\S]*Commit Hash: a3e48251[\s\S]*Preview for Testing/)
+    assert.equal(previewTemplate(result.replace('06:00Z', '06:00 UTC'), sha), result)
+    assert.throws(() => previewTemplate(result.replace('06:00Z', '06:00 Z'), sha))
     for (const label of ['Commit:', 'Commit hash:', 'Commit Hash:']) {
       const oldBanner = result.replace('Commit Hash: a3e48251', label + ' 1234abcd')
       assert.equal(previewTemplate(oldBanner, sha), result)
