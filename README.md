@@ -148,7 +148,7 @@ environment's requests. Only these new hosts start tab titles with [A] for Alpha
 or [G] for Gamma, including when a panel opens or closes. Banner badges keep
 the full stage name.
 Their 🧪 Pre-production banner shows the stage badge, “Deployed on” with the UTC release
-time, “Commit” with the first eight characters of the renderer commit, and “Preview for
+time, “Commit Hash” with the first eight characters of the renderer commit, and “Preview for
 Testing”. The badges use darker shades of Alpha's yellow and Gamma's orange. The original
 hosts keep their colors and sample data notice. The `x-gee-snapshot` header identifies the pinned HTML.
 The renderer removes the retired Alpha heading and restores the default stage label.
