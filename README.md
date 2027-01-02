@@ -175,6 +175,16 @@ aws cloudformation validate-template --region ca-central-1 --template-body file:
    noindex and blocked POSTs. If a check fails, withdraw only the new traffic CNAME and verify
    that it stops resolving before removing a target. Preserve the validation record and all other hosts.
 
+### Alpha testing notice
+
+Only `alpha.projectgee.com` shows **Preproduction | Alpha | For Testing Only**.
+Keep the fictional details warning and the separate labels for other hosts.
+After `npm test`, pass the Alpha stack's original YAML as a JSON string to
+`node dist/bin/alpha-banner.js` on standard input. Review the output against the
+original. Only the Web renderer should change. Keep all stack parameters, routes
+and the pinned snapshot. Check all nine pages and the robots file. To roll back,
+restore the previous template with the same parameters.
+
 ## 6. Release access
 
 The separate [access stack](lib/access-stack.ts) in Canada Central defines two IAM users and
