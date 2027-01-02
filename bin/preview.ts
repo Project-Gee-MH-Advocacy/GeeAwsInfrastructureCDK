@@ -82,7 +82,7 @@ const banner = [
   '                      heading = (f\'<span class="gee-name">\\U0001f9ea Pre-production <small class="gee-stage">{stage.upper()}</small></span> \'',
   '                                 \'<span class="gee-build"><span aria-hidden="true" class="gee-divider">|</span> \'',
   '                                 \'<span>Deployed on: STAMP</span> <span aria-hidden="true" class="gee-divider">|</span> \'',
-  '                                 \'<span>Commit hash: COMMIT</span> <span aria-hidden="true" class="gee-divider">|</span> \'',
+  '                                 \'<span>Commit: COMMIT</span> <span aria-hidden="true" class="gee-divider">|</span> \'',
   '                                 \'<span>Preview for Testing</span></span>\')',
   "                      return reply(200, render(path, nonce, heading, show_warning=False), 'text/html')"
 ].join('\n')
@@ -120,6 +120,8 @@ export function previewTemplate(source: string, commit: string, deployedAt: stri
       !source.includes('EDITION: !Ref Edition') || !source.includes('AllowedValues: [alpha, gamma]') ||
       !source.includes('id="gee-preview" role="note"><b>\'+label+\'</b>')) throw new Error('Unknown preview stack')
 
+  // Menu links request whole documents, including when the current page is selected.
+  if (!source.includes("'cache-control': 'no-store'")) throw new Error('Expected uncached preview responses')
   const updated = source.includes(previewGuard)
   const compact = source.includes('show_warning=False')
   const dated = source.includes(tab)
@@ -145,7 +147,7 @@ export function previewTemplate(source: string, commit: string, deployedAt: stri
   // with Unicode escapes so another export cannot turn them into "?".
   result = result.replace(/'Alpha [·?] Testing'/, "'Alpha \\u00b7 Testing'")
     .replace(/'Gamma [·?] Staging'/, "'Gamma \\u00b7 Staging'")
-  const datedBanner = source.includes('<span>Commit:') ? banner.replace('Commit hash:', 'Commit:') : banner
+  const datedBanner = source.includes('<span>Commit hash:') ? banner.replace('Commit:', 'Commit hash:') : banner
   const priorBanner = dated ? datedBanner.replace('STAMP', dates[0]![1]!) : compact ? compactBanner : microscopeBanner
   const before = updated ? priorBanner.replace('COMMIT', previous[0]![1]!) : start
   return once(result, before, banner.replace('COMMIT', commit.slice(0, 8)).replace('STAMP', stamp))
