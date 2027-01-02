@@ -54,7 +54,6 @@ test('only the paired preprod host gets the test tube, stage and spaced commit w
     const oldBanner = result.replace('Commit hash: a3e48251', 'Commit: 1234abcd')
     assert.equal(previewTemplate(oldBanner, sha), result)
     assert.equal(render(result, sha, '2027-01-03T00:12Z'), result.replace('2027-01-02 06:00', '2027-01-03 00:12'))
-    assert.ok(result.includes('column-gap:1.15em'))
     assert.ok(result.includes('font:700 .84em'))
     assert.ok(result.includes("label = 'Gamma \\u00b7 Staging'"))
     assert.equal(previewTemplate(source.replace('·', '?'), sha), result)
@@ -80,6 +79,19 @@ test('keep the stage on page and panel titles, without doubling the restored tit
   assert.equal(previewTemplate(earlier, sha), result)
   assert.equal(previewTemplate(earlier.replace('Commit hash:', 'Commit:'), sha), result)
   assert.throws(() => previewTemplate(result.replace('h.textContent.trim()', 'baseTitle'), sha))
+})
+
+test('widens both sides of every preview divider without changing the stacked layout', () => {
+  const result = previewTemplate(template, sha)
+  const gap = 'clamp(1.15em, 10vw - 4.5rem, 2em)'
+  assert.ok(result.includes('gap:.35em ' + gap))
+  assert.ok(result.includes('column-gap:' + gap))
+  assert.ok(result.includes('@media(max-width:55em)'))
+  assert.ok(result.includes('#gee-preview .gee-divider{{display:none}}'))
+  const previous = result.replaceAll(gap, '1.15em')
+  assert.equal(previewTemplate(previous, sha), result)
+  assert.equal(previewTemplate(result, sha), result)
+  assert.throws(() => previewTemplate(result.replace(gap, '1.15em'), sha))
 })
 
 test('upgrades both microscope versions to the same darker badges as a fresh install', () => {
